@@ -68,7 +68,7 @@ def db():
         with engine.begin() as connection:
             connection.execute(
                 text(
-                    "TRUNCATE refresh_tokens, ticket_deadline_history, "
+                    "TRUNCATE events, refresh_tokens, ticket_deadline_history, "
                     "ticket_assignees, tickets, projects, users "
                     "RESTART IDENTITY CASCADE"
                 )

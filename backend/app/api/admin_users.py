@@ -8,6 +8,7 @@ from app.db.database import get_db
 from app.models.project import Project
 from app.models.refresh_token import RefreshToken
 from app.models.ticket import Ticket, TicketAssignee, TicketDeadlineHistory
+from app.models.event import Event
 from app.models.user import User
 from app.schemas.admin import UserDepartmentUpdate, UserRoleUpdate
 from app.schemas.user import UserResponse
@@ -216,6 +217,11 @@ def delete_user(
     )
     db.execute(
         delete(RefreshToken).where(RefreshToken.user_id == user_id)
+    )
+    db.execute(
+        update(Event)
+        .where(Event.created_by == user_id)
+        .values(created_by=None)
     )
 
     tickets_to_delete = set()
