@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus, Search } from "lucide-react";
 
+import { ProjectIcon } from "@/components/layout/sidebar";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/common/states";
 import { Deadline } from "@/components/projects/deadline";
@@ -52,6 +53,7 @@ export default function ProjectsPage() {
   return (
     <>
       <PageHeader
+        breadcrumbs={[{ label: "UGV-DTU", href: "/dashboard" }, { label: "Projects" }]}
         title="Projects"
         description="Each project collects the tickets for one subsystem or goal."
         actions={
@@ -111,11 +113,12 @@ export default function ProjectsPage() {
             <li key={project.id}>
               <Link
                 href={`/projects/${project.id}`}
-                className="group grid gap-x-8 gap-y-3 py-5 outline-none focus-visible:ring-2 focus-visible:ring-ring md:grid-cols-[1fr_14rem]"
+                className="group grid gap-x-8 gap-y-3 px-2 py-4 outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring md:grid-cols-[2.5rem_1fr_14rem]"
               >
+                <ProjectIcon project={project} className="hidden size-9 text-base md:inline-flex" />
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-display text-lg group-hover:underline group-hover:decoration-border group-hover:underline-offset-4">
+                    <h2 className="text-base font-semibold group-hover:text-primary group-hover:underline">
                       {project.name}
                     </h2>
                     <ProjectStatusTag status={project.status} />

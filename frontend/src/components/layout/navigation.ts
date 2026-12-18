@@ -1,9 +1,9 @@
 import {
+  CalendarDays,
   FolderKanban,
-  LayoutGrid,
+  LayoutDashboard,
   Settings,
-  SquareStack,
-  UserRound,
+  SquareKanban,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
@@ -19,14 +19,14 @@ export type NavItem = {
 };
 
 export const primaryNavigation: NavItem[] = [
-  { title: "Overview", href: "/dashboard", icon: LayoutGrid },
+  { title: "Your work", href: "/dashboard", icon: LayoutDashboard },
+  { title: "Board", href: "/tickets", icon: SquareKanban },
+  { title: "Calendar", href: "/calendar", icon: CalendarDays },
   { title: "Projects", href: "/projects", icon: FolderKanban },
-  { title: "Tickets", href: "/tickets", icon: SquareStack },
 ];
 
 export const secondaryNavigation: NavItem[] = [
   { title: "People", href: "/people", icon: UsersRound, roles: ["admin", "head"] },
-  { title: "Profile", href: "/profile", icon: UserRound },
   { title: "Settings", href: "/settings", icon: Settings },
 ];
 

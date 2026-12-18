@@ -70,6 +70,7 @@ export default function ProjectPage() {
   return (
     <>
       <PageHeader
+        breadcrumbs={[{ label: "Projects", href: "/projects" }, { label: project.name }]}
         title={project.name}
         description={project.objective}
         actions={
@@ -89,8 +90,7 @@ export default function ProjectPage() {
           </>
         }
       >
-        <BackLink />
-        <div className="mb-3">
+        <div className="mb-2">
           <ProjectStatusTag status={project.status} />
         </div>
       </PageHeader>

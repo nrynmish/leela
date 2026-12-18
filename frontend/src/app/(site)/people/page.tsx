@@ -108,6 +108,7 @@ export default function PeoplePage() {
   return (
     <>
       <PageHeader
+        breadcrumbs={[{ label: "UGV-DTU", href: "/dashboard" }, { label: "People" }]}
         title="People"
         description={
           isAdmin

@@ -1,13 +1,20 @@
 import Link from "next/link";
 
-import { timeAgo } from "@/lib/format";
 import type { Ticket } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-import { AssigneeStack, PriorityMark, StatusDot, TicketDeadline } from "./ticket-marks";
 import { assigneesOf } from "@/lib/ticket-meta";
+import {
+  AssigneeStack,
+  DueChip,
+  PriorityMark,
+  StatusLozenge,
+  TaskIcon,
+  TicketKey,
+  UnassignedAvatar,
+} from "./ticket-marks";
 
-/** A compact one-line ticket, linking to it on the tickets page. */
+/** One ticket on a line, like a row in an issue list. Opens the ticket. */
 export function TicketRow({
   ticket,
   projectName,
@@ -17,36 +24,35 @@ export function TicketRow({
   projectName?: string;
   className?: string;
 }) {
+  const people = assigneesOf(ticket);
+
   return (
     <Link
       href={`/tickets?ticket=${ticket.id}`}
       className={cn(
-        "group grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-0.5 px-1 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "group flex items-center gap-3 px-3 py-2 outline-none hover:bg-muted/60 focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         className,
       )}
     >
-      <StatusDot status={ticket.status} />
-      <span className="flex min-w-0 items-baseline gap-2">
-        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-          {ticket.key}
+      <TaskIcon />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm group-hover:text-primary">{ticket.title}</span>
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <TicketKey ticket={ticket} />
+          {projectName && (
+            <>
+              <span aria-hidden>in</span>
+              <span className="truncate">{projectName}</span>
+            </>
+          )}
         </span>
-        <span className="truncate text-sm group-hover:underline group-hover:decoration-border group-hover:underline-offset-4">
-          {ticket.title}
-        </span>
       </span>
-      <span className="flex items-center gap-3">
-        <PriorityMark priority={ticket.priority} />
-        {assigneesOf(ticket).length ? (
-          <AssigneeStack assignees={assigneesOf(ticket)} max={2} />
-        ) : (
-          <span className="size-6" />
-        )}
+      <span className="hidden sm:block">
+        <DueChip ticket={ticket} />
       </span>
-      <span />
-      <span className="truncate text-xs text-muted-foreground">
-        {projectName ? `${projectName}, ` : ""}updated {timeAgo(ticket.updated_at)}
-        <TicketDeadline ticket={ticket} className="ml-3" />
-      </span>
+      <PriorityMark priority={ticket.priority} />
+      <StatusLozenge status={ticket.status} className="hidden md:inline-flex" />
+      {people.length ? <AssigneeStack assignees={people} max={2} /> : <UnassignedAvatar />}
     </Link>
   );
 }

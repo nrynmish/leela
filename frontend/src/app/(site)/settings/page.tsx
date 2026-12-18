@@ -7,6 +7,7 @@ import { LogOut, Monitor, Moon, Sun } from "lucide-react";
 
 import { PageHeader } from "@/components/common/page-header";
 import { Section } from "@/components/common/section";
+import { InstallPanel } from "@/components/pwa/install-button";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
@@ -34,9 +35,13 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" description="Preferences for this browser." />
+      <PageHeader
+        breadcrumbs={[{ label: "UGV-DTU", href: "/dashboard" }, { label: "Settings" }]}
+        title="Settings"
+        description="Preferences for this browser."
+      />
 
-      <div className="max-w-2xl space-y-12">
+      <div className="max-w-2xl space-y-10">
         <Section title="Appearance">
           <div role="radiogroup" aria-label="Theme" className="grid gap-2 sm:grid-cols-3">
             {THEMES.map((option) => {
@@ -51,8 +56,8 @@ export default function SettingsPage() {
                   aria-checked={selected}
                   onClick={() => setTheme(option.value)}
                   className={cn(
-                    "flex items-center gap-3 rounded-md border bg-card px-4 py-3 text-left text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    selected ? "border-foreground font-medium" : "hover:border-foreground/30",
+                    "flex items-center gap-3 rounded-[4px] border bg-card px-4 py-3 text-left text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    selected ? "border-primary bg-accent font-medium text-accent-foreground ring-1 ring-primary" : "hover:bg-muted",
                   )}
                 >
                   <Icon className="size-4" />
@@ -61,6 +66,10 @@ export default function SettingsPage() {
               );
             })}
           </div>
+        </Section>
+
+        <Section title="App">
+          <InstallPanel />
         </Section>
 
         <Section title="Sessions">

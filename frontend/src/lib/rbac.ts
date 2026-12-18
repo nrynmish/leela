@@ -18,10 +18,12 @@ export type Permission =
   | "ticket:delete"
   | "ticket:status"
   | "ticket:deadline"
-  | "ticket:review";
+  | "ticket:review"
+  | "event:create"
+  | "event:edit";
 
 interface TicketLike {
-  created_by: number;
+  created_by: number | null;
 }
 
 export function can(
@@ -75,6 +77,17 @@ export function can(
       return (
         user.role === "admin" ||
         user.role === "head"
+      );
+
+    // Mirrors the API: heads add events and change their own; admins
+    // change any. Members read the calendar.
+    case "event:create":
+      return user.role === "admin" || user.role === "head";
+
+    case "event:edit":
+      return (
+        user.role === "admin" ||
+        (user.role === "head" && ticket?.created_by === user.id)
       );
 
     default:

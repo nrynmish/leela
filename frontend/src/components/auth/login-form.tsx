@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
-import { Wordmark } from "@/components/common/wordmark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api";
@@ -42,16 +41,12 @@ export function LoginForm({ redirectTo }: { redirectTo: string }) {
   }
 
   return (
-    <div className="w-full max-w-sm">
-      <Wordmark size="lg" />
-
-      <p className="mt-5 text-muted-foreground">
-        Projects and tickets for the UGV-DTU robotics team.
-      </p>
+    <div>
+      <h1 className="text-center text-base font-semibold">Sign in to continue</h1>
 
       <form
         onSubmit={handleSubmit}
-        className="mt-10 space-y-5"
+        className="mt-6 space-y-4"
         aria-describedby={error ? "login-error" : undefined}
       >
         <div className="space-y-1.5">
@@ -89,15 +84,15 @@ export function LoginForm({ redirectTo }: { redirectTo: string }) {
           </p>
         )}
 
-        <Button type="submit" size="lg" className="w-full" disabled={loading}>
+        <Button type="submit" className="h-10 w-full" disabled={loading}>
           {loading && <Loader2 className="animate-spin" />}
           {loading ? "Signing in" : "Sign in"}
         </Button>
       </form>
 
-      <p className="mt-8 text-sm text-muted-foreground">
+      <p className="mt-6 border-t pt-5 text-center text-sm text-muted-foreground">
         New to the team?{" "}
-        <Link href="/register" className="font-medium text-foreground underline underline-offset-4 hover:text-signal-ink">
+        <Link href="/register" className="font-medium text-primary hover:underline">
           Request an account
         </Link>
       </p>

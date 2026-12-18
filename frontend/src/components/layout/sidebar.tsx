@@ -1,14 +1,11 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { usePathname } from "next/navigation";
 
-import { ThemeToggle } from "@/components/common/theme-toggle";
-import { UserAvatar } from "@/components/common/user-avatar";
-import { Wordmark } from "@/components/common/wordmark";
-import { Button } from "@/components/ui/button";
-import { ROLE_LABEL } from "@/lib/rbac";
+import { getProjects } from "@/lib/projects";
+import type { Project } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -19,6 +16,15 @@ import {
   secondaryNavigation,
   visibleTo,
 } from "./navigation";
+
+function itemClass(active: boolean) {
+  return cn(
+    "relative flex h-8 items-center gap-2.5 rounded-[3px] px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    active
+      ? "bg-accent font-medium text-accent-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-sm before:bg-primary"
+      : "text-foreground/85 hover:bg-muted",
+  );
+}
 
 function NavLink({
   item,
@@ -37,93 +43,88 @@ function NavLink({
       href={item.href}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
-      className={cn(
-        "relative flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        active
-          ? "bg-card font-medium text-foreground shadow-xs ring-1 ring-border"
-          : "text-muted-foreground hover:bg-card/60 hover:text-foreground",
-      )}
+      className={itemClass(active)}
     >
-      {active && (
-        <span className="absolute inset-y-2 -left-3 w-0.5 rounded-full bg-signal" />
-      )}
-      <Icon className="size-4" />
+      <Icon className={cn("size-4", active ? "text-primary" : "text-muted-foreground")} />
       {item.title}
     </Link>
   );
 }
 
+/** Square project avatar, coloured by id, like a project icon. */
+export function ProjectIcon({ project, className }: { project: Pick<Project, "id" | "name">; className?: string }) {
+  const colours = ["#1f5fd6", "#1f845a", "#7458d1", "#c25100", "#206a83", "#943d73"];
+  return (
+    <span
+      aria-hidden
+      className={cn("inline-flex size-5 shrink-0 items-center justify-center rounded-[3px] text-[10px] font-bold text-white", className)}
+      style={{ background: colours[project.id % colours.length] }}
+    >
+      {project.name.trim().charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
 export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
-  const router = useRouter();
   const user = useAuthStore((state) => state.user);
-  const logout = useAuthStore((state) => state.logout);
+  const [projects, setProjects] = useState<Project[]>([]);
 
-  async function handleSignOut() {
-    await logout();
-    router.replace("/login");
-  }
+  useEffect(() => {
+    let cancelled = false;
+    getProjects().then(
+      (list) => !cancelled && setProjects(list),
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="px-6 pt-7 pb-8">
-        <Link href="/dashboard" onClick={onNavigate} aria-label="Leela overview">
-          <Wordmark />
-        </Link>
-        <p className="mt-3 text-xs text-muted-foreground">UGV-DTU</p>
+    <nav aria-label="Main" className="flex h-full flex-col gap-5 overflow-y-auto px-3 py-4">
+      <div className="flex flex-col gap-px">
+        {primaryNavigation.map((item) => (
+          <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} />
+        ))}
       </div>
 
-      <nav aria-label="Main" className="flex flex-1 flex-col gap-6 px-3">
-        <div className="flex flex-col gap-0.5">
-          {primaryNavigation.map((item) => (
-            <NavLink
-              key={item.href}
-              item={item}
-              pathname={pathname}
-              onNavigate={onNavigate}
-            />
-          ))}
-        </div>
-
-        <div className="flex flex-col gap-0.5">
-          {visibleTo(secondaryNavigation, user?.role).map((item) => (
-            <NavLink
-              key={item.href}
-              item={item}
-              pathname={pathname}
-              onNavigate={onNavigate}
-            />
-          ))}
-        </div>
-      </nav>
-
-      {user && (
-        <div className="flex items-center gap-3 border-t px-4 py-4">
-          <UserAvatar name={user.full_name} />
-          <div className="min-w-0 flex-1 leading-tight">
-            <p className="truncate text-sm font-medium">{user.full_name}</p>
-            <p className="truncate text-xs text-muted-foreground">
-              {ROLE_LABEL[user.role]}, {user.department}
-            </p>
-          </div>
-          <ThemeToggle />
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={handleSignOut}
-            aria-label="Sign out"
-          >
-            <LogOut />
-          </Button>
+      {projects.length > 0 && (
+        <div className="flex flex-col gap-px">
+          <h2 className="px-2 pb-1.5 text-xs font-semibold text-muted-foreground">Projects</h2>
+          {projects
+            .filter((p) => p.status !== "done")
+            .slice(0, 8)
+            .map((project) => {
+              const href = `/projects/${project.id}`;
+              return (
+                <Link
+                  key={project.id}
+                  href={href}
+                  onClick={onNavigate}
+                  aria-current={pathname === href ? "page" : undefined}
+                  className={itemClass(pathname === href)}
+                >
+                  <ProjectIcon project={project} />
+                  <span className="truncate">{project.name}</span>
+                </Link>
+              );
+            })}
         </div>
       )}
-    </div>
+
+      <div className="mt-auto flex flex-col gap-px border-t pt-3">
+        {visibleTo(secondaryNavigation, user?.role).map((item) => (
+          <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} />
+        ))}
+      </div>
+    </nav>
   );
 }
 
 export function Sidebar() {
   return (
-    <aside className="sticky top-0 hidden h-screen w-60 shrink-0 border-r bg-sidebar lg:block">
+    <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-60 shrink-0 border-r bg-sidebar lg:block">
       <SidebarContent />
     </aside>
   );

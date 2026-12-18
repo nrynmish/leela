@@ -4,30 +4,30 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-[3px] border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        default: "bg-primary text-primary-foreground hover:bg-primary/88",
         outline:
-          "border-border bg-card text-foreground hover:bg-muted",
+          "border-input bg-card text-foreground hover:bg-muted",
         secondary:
-          "bg-muted text-foreground hover:bg-muted/70",
+          "bg-secondary text-foreground hover:bg-[#dcdfe4] dark:hover:bg-[#38414a]",
         ghost:
-          "bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
+          "bg-transparent text-foreground/80 hover:bg-muted hover:text-foreground",
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/15",
         link: "text-foreground underline underline-offset-4 decoration-border hover:decoration-foreground",
       },
       size: {
-        default: "h-9 gap-1.5 px-4",
+        default: "h-8 gap-1.5 px-3",
         xs: "h-7 gap-1 rounded-sm px-2.5 text-xs",
-        sm: "h-8 gap-1.5 rounded-md px-3 text-xs",
-        lg: "h-10 gap-2 px-5 text-sm",
-        icon: "size-9",
+        sm: "h-8 gap-1.5 px-2.5",
+        lg: "h-10 gap-2 px-4 text-sm",
+        icon: "size-8",
         "icon-xs": "size-7 rounded-sm",
-        "icon-sm": "size-8 rounded-md",
-        "icon-lg": "size-10 rounded-md",
+        "icon-sm": "size-8",
+        "icon-lg": "size-10",
       },
     },
     defaultVariants: {

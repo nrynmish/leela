@@ -5,16 +5,16 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
-  Leela — "field log" design system.
-  Graphite ink on cool drafting paper, with one hi-vis signal colour
-  (the orange used on test-track robots) reserved for work in motion
-  and for things that need attention. Ticket status has its own ramp,
-  used identically everywhere a status appears.
+  Leela: an issue tracker for the UGV-DTU rover team.
+  Work-tool layout in the Jira tradition: white canvas, a quiet grey
+  sidebar, sunken grey board columns, one blue for actions and
+  selection, and status lozenges whose colour means the same thing on
+  every screen. Brand blue comes from the Leela mark.
 */
 
 @theme inline {
-  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -36,6 +36,9 @@
   --color-ring: var(--ring);
 
   --color-signal: var(--signal);
+  --color-sunken: var(--sunken);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
   --color-signal-ink: var(--signal-ink);
 
   --color-status-backlog: var(--status-backlog);
@@ -69,75 +72,81 @@
 }
 
 :root {
-  --radius: 0.375rem;
+  --radius: 0.25rem;
 
-  --background: #f3f4f1;
-  --foreground: #16191c;
+  --background: #ffffff;
+  --foreground: #1d2433;
   --card: #ffffff;
-  --card-foreground: #16191c;
+  --card-foreground: #1d2433;
   --popover: #ffffff;
-  --popover-foreground: #16191c;
-  --primary: #16191c;
-  --primary-foreground: #f3f4f1;
-  --secondary: #e9ebe7;
-  --secondary-foreground: #16191c;
-  --muted: #e9ebe7;
-  --muted-foreground: #5b636a;
-  --accent: #e9ebe7;
-  --accent-foreground: #16191c;
-  --destructive: #b42318;
-  --border: #dcdfda;
-  --input: #cdd1cc;
-  --ring: #e0561c;
-  --sidebar: #eceee9;
+  --popover-foreground: #1d2433;
+  --primary: #1f5fd6;
+  --primary-foreground: #ffffff;
+  --secondary: #eef0f3;
+  --secondary-foreground: #1d2433;
+  --muted: #eef0f3;
+  --muted-foreground: #5e6778;
+  --accent: #e8f0fd;
+  --accent-foreground: #1a4fb3;
+  --destructive: #c9372c;
+  --border: #dfe1e6;
+  --input: #c3c8d1;
+  --ring: #388bff;
+  --sidebar: #f7f8f9;
+  --sunken: #f3f4f6;
 
-  --signal: #e0561c;
-  --signal-ink: #b93f0b;
+  /* Attention: overdue, urgent, due soon. */
+  --signal: #c9372c;
+  --signal-ink: #ae2e24;
+  --success: #1f845a;
+  --warning: #b65c02;
 
-  --status-backlog: #9aa1a6;
-  --status-todo: #3b6ea8;
-  --status-progress: #e0561c;
-  --status-review: #7a55b0;
-  --status-done: #2e8b57;
+  --status-backlog: #8590a2;
+  --status-todo: #626f86;
+  --status-progress: #1f5fd6;
+  --status-review: #7458d1;
+  --status-done: #1f845a;
 }
 
 .dark {
-  --background: #141719;
-  --foreground: #e8eae6;
-  --card: #1b1f22;
-  --card-foreground: #e8eae6;
-  --popover: #1f2427;
-  --popover-foreground: #e8eae6;
-  --primary: #e8eae6;
-  --primary-foreground: #141719;
-  --secondary: #23282c;
-  --secondary-foreground: #e8eae6;
-  --muted: #23282c;
-  --muted-foreground: #9ba3a9;
-  --accent: #23282c;
-  --accent-foreground: #e8eae6;
-  --destructive: #f26d5b;
-  --border: #2b3135;
-  --input: #363d42;
-  --ring: #ff6b2c;
-  --sidebar: #111416;
+  --background: #1d2125;
+  --foreground: #d3dae2;
+  --card: #22272b;
+  --card-foreground: #d3dae2;
+  --popover: #282e33;
+  --popover-foreground: #d3dae2;
+  --primary: #579dff;
+  --primary-foreground: #101418;
+  --secondary: #2c333a;
+  --secondary-foreground: #d3dae2;
+  --muted: #2c333a;
+  --muted-foreground: #8c9bab;
+  --accent: #1c2b41;
+  --accent-foreground: #85b8ff;
+  --destructive: #f87168;
+  --border: #38414a;
+  --input: #4a545e;
+  --ring: #85b8ff;
+  --sidebar: #191d20;
+  --sunken: #161a1d;
 
-  --signal: #ff6b2c;
-  --signal-ink: #ff8a55;
+  --signal: #f87168;
+  --signal-ink: #fd9891;
+  --success: #4bce97;
+  --warning: #f5a623;
 
-  --status-backlog: #6e767c;
-  --status-todo: #6b9bd6;
-  --status-progress: #ff6b2c;
-  --status-review: #a889d8;
-  --status-done: #4fbf7f;
+  --status-backlog: #7d8a99;
+  --status-todo: #9fadbc;
+  --status-progress: #579dff;
+  --status-review: #9f8fef;
+  --status-done: #4bce97;
 }
 
-/* Headings use Archivo's wide cut; width carries the personality. */
+/* Page and section titles. */
 @utility font-display {
   font-family: var(--font-heading);
-  font-stretch: 118%;
-  font-weight: 640;
-  letter-spacing: -0.012em;
+  font-weight: 600;
+  letter-spacing: -0.008em;
 }
 
 @layer base {
@@ -155,7 +164,7 @@
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--signal) 25%, transparent);
+    background: color-mix(in srgb, var(--primary) 22%, transparent);
   }
 
   @media (prefers-reduced-motion: reduce) {
