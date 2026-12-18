@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["bom1"],
+  "functions": {
+    "app/main.py": {
+      "maxDuration": 30,
+      "excludeFiles": "{tests/**,alembic/**,scripts/**,venv/**,.venv/**,**/__pycache__/**}"
+    }
+  },
+  "crons": [
+    {
+      "path": "/cron/expire-overdue-tickets",
+      "schedule": "30 18 * * *"
+    }
+  ]
+}

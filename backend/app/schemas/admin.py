@@ -9,4 +9,6 @@ class UserRoleUpdate(BaseModel):
 
 
 class UserDepartmentUpdate(BaseModel):
+    model_config = {"str_strip_whitespace": True}
+
     department: str = Field(min_length=1, max_length=100)

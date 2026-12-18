@@ -9,6 +9,7 @@ from app.api.dependencies import (
 from app.core.enums import UserRole
 from app.db.database import get_db
 from app.models.project import Project
+from app.models.ticket import Ticket
 from app.models.user import User
 from app.schemas.project import (
     ProjectCreate,
@@ -158,5 +159,13 @@ def delete_project(
             detail="Project not found",
         )
 
+    # Tickets reference the project with a NOT NULL foreign key. Deleting
+    # them through the ORM also removes their assignee and deadline rows.
+    for ticket in db.scalars(
+        select(Ticket).where(Ticket.project_id == project.id)
+    ).all():
+        db.delete(ticket)
+
+    db.flush()
     db.delete(project)
     db.commit()

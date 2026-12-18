@@ -4,11 +4,9 @@ from alembic import context
 from sqlalchemy import create_engine, pool
 
 from app.core.config import settings
-from app.db.database import Base
+from app.db.database import Base, normalize_database_url
 
-import app.models.user
-import app.models.project
-import app.models.ticket
+import app.models  # noqa: F401  (registers every table on Base.metadata)
 
 
 config = context.config
@@ -22,7 +20,7 @@ target_metadata = Base.metadata
 def run_migrations_offline() -> None:
     """Run migrations in offline mode."""
     context.configure(
-        url=settings.DATABASE_URL,
+        url=normalize_database_url(settings.DATABASE_URL),
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -35,8 +33,10 @@ def run_migrations_offline() -> None:
 def run_migrations_online() -> None:
     """Run migrations in online mode."""
     connectable = create_engine(
-        settings.DATABASE_URL,
+        normalize_database_url(settings.DATABASE_URL),
         poolclass=pool.NullPool,
+        # Safe with Supabase's transaction pooler as well as a direct connection.
+        connect_args={"prepare_threshold": None},
     )
 
     with connectable.connect() as connection:
