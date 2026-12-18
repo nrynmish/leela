@@ -60,7 +60,7 @@ def test_delete_ticket_removes_all_assignee_rows_for_shared_ticket(client, auth_
 
     member_two = User(
         roll_no="TEST/MEMBER/002",
-        email="member2@test.local",
+        email="member2@example.com",
         full_name="Second Member",
         department="Testing",
         password_hash="hashed-password",

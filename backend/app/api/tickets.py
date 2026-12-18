@@ -3,7 +3,7 @@ from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import delete, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from sqlalchemy import update as sqlalchemy_update
 
@@ -21,6 +21,7 @@ from app.schemas.ticket import (
     TicketResponse,
     AssigneeResponse,
     DeadlineHistoryResponse,
+    DeadlineUpdate,
 )
 
 
@@ -47,50 +48,78 @@ def build_assignee_response(user: User | None) -> AssigneeResponse | None:
     )
 
 
+def load_assignee_links(
+    db: Session,
+    tickets: list[Ticket],
+) -> dict[int, list[int]]:
+    """Assignee user ids per ticket id, in assignment order, in one query."""
+    links: dict[int, list[int]] = {ticket.id: [] for ticket in tickets}
+
+    if not links:
+        return links
+
+    for ticket_id, user_id in db.execute(
+        select(TicketAssignee.ticket_id, TicketAssignee.user_id)
+        .where(TicketAssignee.ticket_id.in_(links))
+        .order_by(TicketAssignee.id)
+    ).all():
+        if user_id not in links[ticket_id]:
+            links[ticket_id].append(user_id)
+
+    return links
+
+
+def load_users(db: Session, user_ids) -> dict[int, User]:
+    ids = {user_id for user_id in user_ids if user_id is not None}
+
+    if not ids:
+        return {}
+
+    return {
+        user.id: user
+        for user in db.scalars(select(User).where(User.id.in_(ids))).all()
+    }
+
+
+def assigned_user_ids(ticket: Ticket, links: list[int]) -> list[int]:
+    """Users assigned to the ticket: its assignee rows, or the legacy column."""
+    if links:
+        return links
+    return [ticket.assignee_id] if ticket.assignee_id is not None else []
+
+
 def get_ticket_assignments(db: Session, ticket_id: int) -> list[User]:
-    assignment_rows = db.scalars(
-        select(TicketAssignee.user_id).where(
-            TicketAssignee.ticket_id == ticket_id,
-        )
-    ).all()
+    ticket = db.get(Ticket, ticket_id)
 
-    ids = list(dict.fromkeys(assignment_rows))
-    if not ids:
-        assignee_id = db.scalar(
-            select(Ticket.assignee_id).where(
-                Ticket.id == ticket_id,
-            )
-        )
-        if assignee_id is not None:
-            ids = [assignee_id]
-
-    if not ids:
+    if ticket is None:
         return []
 
-    return db.scalars(
-        select(User).where(User.id.in_(ids))
-    ).all()
+    ids = assigned_user_ids(ticket, load_assignee_links(db, [ticket])[ticket.id])
+    users = load_users(db, ids)
+    return [users[user_id] for user_id in ids if user_id in users]
 
 
 def serialize_ticket(
     ticket: Ticket,
     db: Session,
+    links: list[int] | None = None,
+    users: dict[int, User] | None = None,
 ) -> TicketResponse:
-    assignee = None
-    assignees = []
+    """Build the response. Pass links and users to avoid per-ticket queries."""
+    if links is None:
+        links = load_assignee_links(db, [ticket])[ticket.id]
 
-    assigned_users = get_ticket_assignments(db, ticket.id)
-    for user in assigned_users:
-        assignee_response = build_assignee_response(user)
-        if assignee_response is not None:
-            assignees.append(assignee_response)
+    ids = assigned_user_ids(ticket, links)
 
-    if assignees:
-        assignee = assignees[0]
-    elif ticket.assignee_id:
-        assignee = build_assignee_response(
-            db.get(User, ticket.assignee_id)
-        )
+    if users is None:
+        users = load_users(db, ids)
+
+    assignees = [
+        build_assignee_response(users[user_id])
+        for user_id in ids
+        if user_id in users
+    ]
+    assignee = assignees[0] if assignees else None
 
     deadline_history = [
         DeadlineHistoryResponse(
@@ -138,16 +167,16 @@ def serialize_ticket(
 
 
 def next_ticket_key(db: Session) -> str:
-    tickets = db.scalars(
-        select(Ticket)
+    keys = db.scalars(
+        select(Ticket.key)
     ).all()
 
     max_number = 0
 
-    for ticket in tickets:
+    for key in keys:
         try:
             number = int(
-                ticket.key.split("-")[-1]
+                key.split("-")[-1]
             )
             max_number = max(
                 max_number,
@@ -242,41 +271,60 @@ def record_deadline_change(
     )
 
 
+def ticket_access(
+    ticket: Ticket,
+    current_user: User,
+    links: list[int],
+    users: dict[int, User],
+) -> bool:
+    """Whether the user may view (and review) the ticket.
+
+    Admins see everything, members see tickets assigned to them, heads see
+    tickets assigned to them, created by them or assigned to anyone in
+    their department. `users` must hold every user in `links`.
+    """
+    if current_user.role == UserRole.ADMIN:
+        return True
+
+    assignee_ids = set(links)
+    if ticket.assignee_id is not None:
+        assignee_ids.add(ticket.assignee_id)
+
+    if current_user.id in assignee_ids:
+        return True
+
+    if current_user.role == UserRole.HEAD:
+        if ticket.created_by == current_user.id:
+            return True
+
+        return any(
+            assignee_id in users
+            and users[assignee_id].department == current_user.department
+            for assignee_id in assignee_ids
+        )
+
+    return False
+
+
+def _ticket_access(ticket: Ticket, current_user: User, db: Session) -> bool:
+    if current_user.role == UserRole.ADMIN:
+        return True
+
+    links = load_assignee_links(db, [ticket])[ticket.id]
+    users = load_users(db, [*links, ticket.assignee_id])
+    return ticket_access(ticket, current_user, links, users)
+
+
 def can_review_ticket(
     ticket: Ticket,
     current_user: User,
     db: Session,
 ) -> bool:
-    if current_user.role == UserRole.ADMIN:
-        return True
-
-    assignee_ids = {ticket.assignee_id} if ticket.assignee_id is not None else set()
-    assignee_ids |= {
-        row
-        for row, in db.execute(
-            select(TicketAssignee.user_id).where(
-                TicketAssignee.ticket_id == ticket.id,
-            )
-        ).all()
-    }
-
+    # Members do the work; they never approve it, even their own.
     if current_user.role == UserRole.MEMBER:
-        return current_user.id in assignee_ids
+        return False
 
-    if current_user.role == UserRole.HEAD:
-        if ticket.created_by == current_user.id:
-            return True
-        if current_user.id in assignee_ids:
-            return True
-        if any(
-            assignee_id is not None
-            and db.get(User, assignee_id) is not None
-            and db.get(User, assignee_id).department == current_user.department
-            for assignee_id in assignee_ids
-        ):
-            return True
-
-    return False
+    return _ticket_access(ticket, current_user, db)
 
 
 def can_assign(assigner: User, assignee: User) -> bool:
@@ -298,40 +346,8 @@ def can_view_ticket(
     current_user: User,
     db: Session,
 ) -> bool:
-    if current_user.role == UserRole.ADMIN:
-        return True
+    return _ticket_access(ticket, current_user, db)
 
-    assignee_ids = {ticket.assignee_id} if ticket.assignee_id is not None else set()
-    assignee_ids |= {
-        user_id
-        for user_id, in db.execute(
-            select(TicketAssignee.user_id).where(
-                TicketAssignee.ticket_id == ticket.id,
-            )
-        ).all()
-    }
-
-    if current_user.role == UserRole.MEMBER:
-        return current_user.id in assignee_ids
-
-    if current_user.role == UserRole.HEAD:
-        if current_user.id in assignee_ids:
-            return True
-
-        if ticket.created_by == current_user.id:
-            return True
-
-        if any(
-            assignee_id is not None
-            and db.get(User, assignee_id) is not None
-            and db.get(User, assignee_id).department == current_user.department
-            for assignee_id in assignee_ids
-        ):
-            return True
-
-        return False
-
-    return False
 
 @router.get(
     "",
@@ -341,24 +357,30 @@ def get_tickets(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    # Deadlines are enforced here as well as by the daily cron, so the
+    # board is never out of date by more than a page load.
+    expire_overdue_tickets(db)
+
     tickets = db.scalars(
         select(Ticket)
+        .options(selectinload(Ticket.deadline_history))
         .order_by(Ticket.created_at.desc())
     ).all()
 
-    visible_tickets = [
-        ticket
-        for ticket in tickets
-        if can_view_ticket(
-            ticket,
-            current_user,
-            db,
-        )
-    ]
+    links = load_assignee_links(db, tickets)
+    users = load_users(
+        db,
+        [
+            user_id
+            for ticket in tickets
+            for user_id in (*links[ticket.id], ticket.assignee_id)
+        ],
+    )
 
     return [
-        serialize_ticket(ticket, db)
-        for ticket in visible_tickets
+        serialize_ticket(ticket, db, links[ticket.id], users)
+        for ticket in tickets
+        if ticket_access(ticket, current_user, links[ticket.id], users)
     ]
 
 
@@ -750,6 +772,9 @@ def update_ticket(
             updates["labels"]
         )
 
+    # "reason" only annotates the deadline history entry.
+    reason = updates.pop("reason", None)
+
     for field, value in updates.items():
         setattr(
             ticket,
@@ -758,8 +783,20 @@ def update_ticket(
         )
 
     if "assignee_id" in updates:
-        assignee_count = len(get_ticket_assignments(db, ticket.id))
-        ensure_ticket_status_for_assignee_change(ticket, assignee_count)
+        # assignee_id sets the ticket's only assignee; keep the assignee
+        # rows, which are what the API reports, in step with it.
+        db.execute(
+            delete(TicketAssignee).where(TicketAssignee.ticket_id == ticket.id)
+        )
+        if ticket.assignee_id is not None:
+            db.add(
+                TicketAssignee(ticket_id=ticket.id, user_id=ticket.assignee_id)
+            )
+        db.flush()
+        ensure_ticket_status_for_assignee_change(
+            ticket,
+            1 if ticket.assignee_id is not None else 0,
+        )
 
     if "deadline" in updates:
         record_deadline_change(
@@ -768,7 +805,7 @@ def update_ticket(
             previous_deadline,
             ticket.deadline,
             current_user.id,
-            updates.get("reason"),
+            reason,
         )
 
     db.commit()
@@ -912,7 +949,7 @@ def review_ticket(
 )
 def update_ticket_deadline(
     ticket_id: int,
-    payload: dict | None = None,
+    payload: DeadlineUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -926,9 +963,8 @@ def update_ticket_deadline(
     if current_user.role == UserRole.HEAD and ticket.created_by != current_user.id:
         raise HTTPException(403, "Heads can only update deadlines on tickets they created")
 
-    values = payload or {}
     previous_deadline = ticket.deadline
-    next_deadline = normalize_deadline(values.get("deadline")) if values.get("deadline") is not None else None
+    next_deadline = normalize_deadline(payload.deadline)
     if next_deadline is not None and next_deadline <= datetime.now(timezone.utc):
         raise HTTPException(400, "Deadline must be in the future")
 
@@ -939,7 +975,7 @@ def update_ticket_deadline(
         previous_deadline,
         ticket.deadline,
         current_user.id,
-        values.get("reason"),
+        payload.reason,
     )
 
     db.commit()

@@ -1,3 +1,4 @@
+# Runtime dependencies (also listed in pyproject.toml for Vercel).
 fastapi
 uvicorn[standard]
 
@@ -6,13 +7,9 @@ psycopg[binary]
 alembic
 
 python-jose[cryptography]
-passlib[bcrypt]
 pwdlib[argon2]
 
 python-dotenv
 pydantic-settings
 
 email-validator
-
-pytest
-httpx

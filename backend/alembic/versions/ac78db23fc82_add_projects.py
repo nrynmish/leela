@@ -44,3 +44,4 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_projects_id'), table_name='projects')
     op.drop_table('projects')
     # ### end Alembic commands ###
+    sa.Enum(name='projectstatus').drop(op.get_bind(), checkfirst=True)

@@ -41,14 +41,15 @@ def create_access_token(subject: str) -> str:
     )
 
 
-def create_refresh_token(subject: str) -> str:
-    expire = datetime.now(UTC) + timedelta(
-        days=settings.REFRESH_TOKEN_EXPIRE_DAYS
-    )
-
+def create_refresh_token(
+    subject: str,
+    jti: str,
+    expire: datetime,
+) -> str:
     payload = {
         "sub": subject,
         "exp": expire,
+        "jti": jti,
         "type": "refresh",
     }
 
@@ -71,3 +72,10 @@ def decode_token(token: str) -> dict:
 
     except JWTError:
         return {}
+
+
+def user_id_from_payload(payload: dict) -> int | None:
+    try:
+        return int(payload["sub"])
+    except (KeyError, TypeError, ValueError):
+        return None

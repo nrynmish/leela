@@ -4,30 +4,30 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "bg-[var(--accent-color)] text-[#0A0A0A] hover:bg-[color-mix(in srgb, var(--accent-color) 85%, white)]",
+        default: "bg-primary text-primary-foreground hover:bg-primary/90",
         outline:
-          "border-[#303030] bg-[#141414] text-white hover:bg-[#1A1A1A]",
+          "border-border bg-card text-foreground hover:bg-muted",
         secondary:
-          "bg-[#1A1A1A] text-white hover:bg-[#222222]",
+          "bg-muted text-foreground hover:bg-muted/70",
         ghost:
-          "bg-transparent text-[#A0A0A0] hover:bg-[#1A1A1A] hover:text-white",
+          "bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
         destructive:
-          "bg-red-500/10 text-red-400 hover:bg-red-500/20",
-        link: "text-[var(--accent-color)] underline-offset-4 hover:underline",
+          "bg-destructive/10 text-destructive hover:bg-destructive/15",
+        link: "text-foreground underline underline-offset-4 decoration-border hover:decoration-foreground",
       },
       size: {
         default: "h-9 gap-1.5 px-4",
-        xs: "h-7 gap-1 rounded-full px-2.5 text-xs",
-        sm: "h-8 gap-1.5 rounded-full px-3 text-xs",
+        xs: "h-7 gap-1 rounded-sm px-2.5 text-xs",
+        sm: "h-8 gap-1.5 rounded-md px-3 text-xs",
         lg: "h-10 gap-2 px-5 text-sm",
         icon: "size-9",
-        "icon-xs": "size-7 rounded-full",
-        "icon-sm": "size-8 rounded-full",
-        "icon-lg": "size-10 rounded-full",
+        "icon-xs": "size-7 rounded-sm",
+        "icon-sm": "size-8 rounded-md",
+        "icon-lg": "size-10 rounded-md",
       },
     },
     defaultVariants: {

@@ -4,121 +4,140 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+  Leela — "field log" design system.
+  Graphite ink on cool drafting paper, with one hi-vis signal colour
+  (the orange used on test-track robots) reserved for work in motion
+  and for things that need attention. Ticket status has its own ramp,
+  used identically everywhere a status appears.
+*/
+
 @theme inline {
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-signal: var(--signal);
+  --color-signal-ink: var(--signal-ink);
+
+  --color-status-backlog: var(--status-backlog);
+  --color-status-todo: var(--status-todo);
+  --color-status-progress: var(--status-progress);
+  --color-status-review: var(--status-review);
+  --color-status-done: var(--status-done);
+
+  --color-chart-1: var(--status-progress);
+  --color-chart-2: var(--status-todo);
+  --color-chart-3: var(--status-review);
+  --color-chart-4: var(--status-done);
+  --color-chart-5: var(--status-backlog);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--foreground);
+  --color-sidebar-primary: var(--primary);
+  --color-sidebar-primary-foreground: var(--primary-foreground);
+  --color-sidebar-accent: var(--muted);
+  --color-sidebar-accent-foreground: var(--foreground);
+  --color-sidebar-border: var(--border);
+  --color-sidebar-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) * 0.66);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) * 1.33);
+  --radius-xl: calc(var(--radius) * 1.66);
+  --radius-2xl: calc(var(--radius) * 2);
+  --radius-3xl: calc(var(--radius) * 2.5);
+  --radius-4xl: calc(var(--radius) * 3);
 }
 
 :root {
-  --background: #0a0a0a;
-  --foreground: #ffffff;
-  --card: #141414;
-  --card-foreground: #ffffff;
-  --popover: #141414;
-  --popover-foreground: #ffffff;
-  --accent-color: #CBFF3D;
-  --accent-rgb: 203, 255, 61;
-  --primary: var(--accent-color);
-  --primary-foreground: #0a0a0a;
-  --secondary: #1a1a1a;
-  --secondary-foreground: #ffffff;
-  --muted: #1a1a1a;
-  --muted-foreground: #a0a0a0;
-  --accent: #1a1a1a;
-  --accent-foreground: #ffffff;
-  --destructive: #ef4444;
-  --border: #262626;
-  --input: #141414;
-  --ring: rgba(var(--accent-rgb), 0.45);
-  --chart-1: var(--accent-color);
-  --chart-2: #d7ef7a;
-  --chart-3: #8ea356;
-  --chart-4: #4d4d4d;
-  --chart-5: #2d2d2d;
-  --radius: 1rem;
-  --sidebar: #0d0d0d;
-  --sidebar-foreground: #ffffff;
-  --sidebar-primary: var(--accent-color);
-  --sidebar-primary-foreground: #0a0a0a;
-  --sidebar-accent: #1a1a1a;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #262626;
-  --sidebar-ring: rgba(var(--accent-rgb), 0.45);
+  --radius: 0.375rem;
+
+  --background: #f3f4f1;
+  --foreground: #16191c;
+  --card: #ffffff;
+  --card-foreground: #16191c;
+  --popover: #ffffff;
+  --popover-foreground: #16191c;
+  --primary: #16191c;
+  --primary-foreground: #f3f4f1;
+  --secondary: #e9ebe7;
+  --secondary-foreground: #16191c;
+  --muted: #e9ebe7;
+  --muted-foreground: #5b636a;
+  --accent: #e9ebe7;
+  --accent-foreground: #16191c;
+  --destructive: #b42318;
+  --border: #dcdfda;
+  --input: #cdd1cc;
+  --ring: #e0561c;
+  --sidebar: #eceee9;
+
+  --signal: #e0561c;
+  --signal-ink: #b93f0b;
+
+  --status-backlog: #9aa1a6;
+  --status-todo: #3b6ea8;
+  --status-progress: #e0561c;
+  --status-review: #7a55b0;
+  --status-done: #2e8b57;
 }
 
 .dark {
-  --background: #0a0a0a;
-  --foreground: #ffffff;
-  --card: #141414;
-  --card-foreground: #ffffff;
-  --popover: #141414;
-  --popover-foreground: #ffffff;
-  --accent-color: #CBFF3D;
-  --accent-rgb: 203, 255, 61;
-  --primary: var(--accent-color);
-  --primary-foreground: #0a0a0a;
-  --secondary: #1a1a1a;
-  --secondary-foreground: #ffffff;
-  --muted: #1a1a1a;
-  --muted-foreground: #a0a0a0;
-  --accent: #1a1a1a;
-  --accent-foreground: #ffffff;
-  --destructive: #ef4444;
-  --border: #262626;
-  --input: #141414;
-  --ring: rgba(var(--accent-rgb), 0.45);
-  --chart-1: var(--accent-color);
-  --chart-2: #d7ef7a;
-  --chart-3: #8ea356;
-  --chart-4: #4d4d4d;
-  --chart-5: #2d2d2d;
-  --sidebar: #0d0d0d;
-  --sidebar-foreground: #ffffff;
-  --sidebar-primary: var(--accent-color);
-  --sidebar-primary-foreground: #0a0a0a;
-  --sidebar-accent: #1a1a1a;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #262626;
-  --sidebar-ring: rgba(var(--accent-rgb), 0.45);
+  --background: #141719;
+  --foreground: #e8eae6;
+  --card: #1b1f22;
+  --card-foreground: #e8eae6;
+  --popover: #1f2427;
+  --popover-foreground: #e8eae6;
+  --primary: #e8eae6;
+  --primary-foreground: #141719;
+  --secondary: #23282c;
+  --secondary-foreground: #e8eae6;
+  --muted: #23282c;
+  --muted-foreground: #9ba3a9;
+  --accent: #23282c;
+  --accent-foreground: #e8eae6;
+  --destructive: #f26d5b;
+  --border: #2b3135;
+  --input: #363d42;
+  --ring: #ff6b2c;
+  --sidebar: #111416;
+
+  --signal: #ff6b2c;
+  --signal-ink: #ff8a55;
+
+  --status-backlog: #6e767c;
+  --status-todo: #6b9bd6;
+  --status-progress: #ff6b2c;
+  --status-review: #a889d8;
+  --status-done: #4fbf7f;
+}
+
+/* Headings use Archivo's wide cut; width carries the personality. */
+@utility font-display {
+  font-family: var(--font-heading);
+  font-stretch: 118%;
+  font-weight: 640;
+  letter-spacing: -0.012em;
 }
 
 @layer base {
@@ -127,14 +146,24 @@
   }
 
   html {
-    @apply font-sans bg-background text-foreground;
-    background: #0a0a0a;
+    @apply bg-background font-sans text-foreground;
+    font-feature-settings: "tnum" 1;
   }
 
   body {
     @apply min-h-screen bg-background text-foreground antialiased;
-    background:
-      radial-gradient(circle at top, rgba(var(--accent-rgb), 0.06), transparent 28%),
-      #0a0a0a;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--signal) 25%, transparent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }

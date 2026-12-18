@@ -1,54 +1,33 @@
 import { apiFetch } from "@/lib/api";
+import type {
+  Project,
+  ProjectCreate,
+  ProjectUpdate,
+} from "@/lib/types";
 
-export type ProjectStatus = "active" | "paused" | "done";
+export type {
+  Project,
+  ProjectCreate,
+  ProjectStatus,
+  ProjectUpdate,
+} from "@/lib/types";
 
-export type Project = {
-  id: number;
-  name: string;
-  objective: string;
-  description: string;
-  status: ProjectStatus;
-  deadline: string | null;
-  created_by: number;
-  created_at: string;
-  updated_at: string;
-};
-
-export type ProjectCreate = {
-  name: string;
-  objective: string;
-  description: string;
-  deadline?: string | null;
-};
-
-export type ProjectUpdate = {
-  name?: string;
-  objective?: string;
-  description?: string;
-  status?: ProjectStatus;
-  deadline?: string | null;
-};
-
-export async function getProjects(): Promise<Project[]> {
+export function getProjects(): Promise<Project[]> {
   return apiFetch("/projects");
 }
 
-export async function getProject(
-  id: number,
-): Promise<Project> {
+export function getProject(id: number): Promise<Project> {
   return apiFetch(`/projects/${id}`);
 }
 
-export async function createProject(
-  payload: ProjectCreate,
-): Promise<Project> {
+export function createProject(payload: ProjectCreate): Promise<Project> {
   return apiFetch("/projects", {
     method: "POST",
     body: JSON.stringify(payload),
   });
 }
 
-export async function updateProject(
+export function updateProject(
   id: number,
   payload: ProjectUpdate,
 ): Promise<Project> {
@@ -58,10 +37,6 @@ export async function updateProject(
   });
 }
 
-export async function deleteProject(
-  id: number,
-): Promise<void> {
-  await apiFetch(`/projects/${id}`, {
-    method: "DELETE",
-  });
+export async function deleteProject(id: number): Promise<void> {
+  await apiFetch(`/projects/${id}`, { method: "DELETE" });
 }

@@ -1,12 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import require_roles
 from app.core.enums import UserRole, UserStatus
 from app.db.database import get_db
 from app.models.project import Project
-from app.models.ticket import Ticket
+from app.models.refresh_token import RefreshToken
+from app.models.ticket import Ticket, TicketAssignee, TicketDeadlineHistory
 from app.models.user import User
 from app.schemas.admin import UserDepartmentUpdate, UserRoleUpdate
 from app.schemas.user import UserResponse
@@ -194,6 +195,29 @@ def delete_user(
     for ticket in assigned_tickets:
         ticket.assignee_id = None
 
+    # Other references to the user that would block the delete.
+    db.execute(
+        delete(TicketAssignee).where(TicketAssignee.user_id == user_id)
+    )
+    db.execute(
+        update(Ticket)
+        .where(Ticket.submitted_by == user_id)
+        .values(submitted_by=None)
+    )
+    db.execute(
+        update(Ticket)
+        .where(Ticket.last_reviewed_by == user_id)
+        .values(last_reviewed_by=None)
+    )
+    db.execute(
+        update(TicketDeadlineHistory)
+        .where(TicketDeadlineHistory.changed_by == user_id)
+        .values(changed_by=None)
+    )
+    db.execute(
+        delete(RefreshToken).where(RefreshToken.user_id == user_id)
+    )
+
     tickets_to_delete = set()
 
     for ticket in db.scalars(
@@ -215,6 +239,8 @@ def delete_user(
         ticket = db.get(Ticket, ticket_id)
         if ticket is not None:
             db.delete(ticket)
+
+    db.flush()
 
     for project_id in project_ids:
         project = db.get(Project, project_id)

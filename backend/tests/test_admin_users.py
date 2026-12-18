@@ -17,7 +17,7 @@ def test_admin_list_users(client, auth_headers, users):
 def test_admin_can_delete_other_user_and_cleanup(client, auth_headers, users, db):
     target = User(
         roll_no="TEST/TARGET/001",
-        email="target@test.local",
+        email="target@example.com",
         full_name="Target User",
         department="Testing",
         password_hash="hashed-password",

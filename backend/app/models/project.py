@@ -4,7 +4,7 @@ from sqlalchemy import DateTime, ForeignKey, String, Text, Enum as SqlEnum
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.enums import ProjectStatus
-from app.db.database import Base
+from app.db.database import Base, utcnow
 
 
 class Project(Base):
@@ -48,13 +48,13 @@ class Project(Base):
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime,
-        default=datetime.utcnow,
+        default=utcnow,
         nullable=False,
     )
 
     updated_at: Mapped[datetime] = mapped_column(
         DateTime,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=utcnow,
+        onupdate=utcnow,
         nullable=False,
     )

@@ -1,11 +1,9 @@
 "use client";
 
-import * as React from "react";
-import { Plus } from "lucide-react";
+import { useState } from "react";
+import { Loader2 } from "lucide-react";
 
-import type { User } from "@/types/auth";
-import { canAssign } from "@/lib/rbac";
-
+import { Field, FormError, OptionSelect } from "@/components/common/form-field";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,579 +15,282 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-
+import { messageFrom } from "@/lib/api";
+import { toApiIstTimestamp } from "@/lib/ist";
+import { canAssign } from "@/lib/rbac";
+import { parseLabels } from "@/lib/ticket-meta";
+import { createBulkTickets, createTicket } from "@/lib/tickets";
 import type {
+  AssignmentMode,
   Priority,
-  TicketDraft,
+  Project,
+  Ticket,
   TicketStatus,
 } from "@/lib/types";
-import { toApiIstTimestamp } from "@/lib/tickets";
+import type { User } from "@/types/auth";
 
-type ProjectOption = {
-  id: number;
-  name: string;
+import { AssigneePicker } from "./assignee-picker";
+import {
+  creationStatusOptions,
+  priorityOptions,
+  projectOptions,
+} from "./ticket-options";
+
+type Props = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  projects: Project[];
+  users: User[];
+  currentUser: User | null;
+  defaultProjectId?: number;
+  onCreated: (tickets: Ticket[]) => void;
 };
 
-type CreateTicketForm = {
-  title: string;
-  summary: string;
-  status: TicketStatus;
-  priority: Priority;
-  project_id: number | "";
-  assignee_id: number | null;
-  assignee_ids: number[];
-  assignment_mode: "individual" | "common";
-  labels: string;
-  deadline: string;
-  drive_link_required: boolean;
-};
-
-const statusOptions: TicketStatus[] = [
-  "backlog",
-  "todo",
-  "in-progress",
-  "review",
-  "done",
-];
-
-const priorityOptions: Priority[] = [
-  "low",
-  "medium",
-  "high",
-  "urgent",
-];
-
-function buildInitialState(
-  projects: ProjectOption[],
-  projectId?: number,
-): CreateTicketForm {
-  return {
-    title: "",
-    summary: "",
-    status: "todo",
-    priority: "medium",
-    project_id:
-      projectId ??
-      projects[0]?.id ??
-      "",
-    assignee_id: null,
-    assignee_ids: [],
-    assignment_mode: "individual",
-    labels: "",
-    deadline: "",
-    drive_link_required: false,
-  };
+export function CreateTicketDialog(props: Props) {
+  return (
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <CreateTicketForm {...props} />
+      </DialogContent>
+    </Dialog>
+  );
 }
 
-export function CreateTicketDialog({
+function CreateTicketForm({
+  onOpenChange,
   projects,
   users,
   currentUser,
-  onCreate,
-  projectId,
-  projectName,
-  triggerLabel = "New Ticket",
-}: {
-  projects: ProjectOption[];
-  users: User[];
-  currentUser: User | null;
-  onCreate: (ticket: TicketDraft) => void | Promise<void>;
-  projectId?: number;
-  projectName?: string;
-  triggerLabel?: string;
-}) {
-  const [open, setOpen] = React.useState(false);
+  defaultProjectId,
+  onCreated,
+}: Props) {
+  const openProjects = projects.filter((p) => p.status !== "done");
 
-  const [form, setForm] =
-    React.useState<CreateTicketForm>(() =>
-      buildInitialState(projects, projectId),
-    );
+  const [title, setTitle] = useState("");
+  const [summary, setSummary] = useState("");
+  const [projectId, setProjectId] = useState<string | null>(
+    String(defaultProjectId ?? openProjects[0]?.id ?? "") || null,
+  );
+  const [assigneeIds, setAssigneeIds] = useState<number[]>([]);
+  const [mode, setMode] = useState<AssignmentMode>("individual");
+  const [deadline, setDeadline] = useState("");
+  const [driveLinkRequired, setDriveLinkRequired] = useState(false);
+  const [status, setStatus] = useState<TicketStatus>("backlog");
+  const [priority, setPriority] = useState<Priority>("medium");
+  const [labels, setLabels] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const [error, setError] =
-    React.useState<string | null>(null);
-  const [searchTerm, setSearchTerm] =
-    React.useState("");
-
-  const assignableUsers = currentUser
+  const assignable = currentUser
     ? users.filter((u) => canAssign(currentUser, u))
     : [];
+  const ticketCount =
+    assigneeIds.length > 1 && mode === "individual" ? assigneeIds.length : 1;
 
-  const selectedAssignees = assignableUsers.filter(
-    (user) => form.assignee_ids.includes(user.id),
-  );
-
-  const filteredUsers = assignableUsers.filter(
-    (user) =>
-      !form.assignee_ids.includes(user.id) &&
-      user.full_name
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase()),
-  );
-
-  const expectedTicketCount =
-    form.assignee_ids.length === 0
-      ? 1
-      : form.assignment_mode === "individual"
-        ? form.assignee_ids.length
-        : 1;
-
-  function resetForm() {
-    setForm(
-      buildInitialState(
-        projects,
-        projectId,
-      ),
-    );
-
-    setError(null);
-  }
-
-  function handleOpenChange(nextOpen: boolean) {
-    setOpen(nextOpen);
-
-    if (!nextOpen) {
-      resetForm();
-    }
-  }
-
-  function handleCreateClick() {
-    resetForm();
-    setOpen(true);
-  }
-
-  function toggleAssignee(userId: number) {
-    setForm((current) => {
-      const selected = current.assignee_ids.includes(userId);
-      const assigneeIds = selected
-        ? current.assignee_ids.filter((id) => id !== userId)
-        : [...current.assignee_ids, userId];
-
-      return {
-        ...current,
-        assignee_ids: assigneeIds,
-        assignee_id:
-          assigneeIds.length > 0
-            ? assigneeIds[0]
-            : null,
-      };
-    });
-  }
-
-  async function handleSubmit(
-    e: React.FormEvent<HTMLFormElement>,
-  ) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    const title = form.title.trim();
-    const summary = form.summary.trim();
-
-    if (
-      !title ||
-      !summary ||
-      form.project_id === ""
-    ) {
-      setError(
-        "Please fill in the title, summary, and project.",
-      );
+    if (!title.trim() || !summary.trim() || !projectId) {
+      setError("Add a title, a summary and a project.");
       return;
     }
 
+    if (deadline && !toApiIstTimestamp(deadline)) {
+      setError("Enter the deadline as a date and time.");
+      return;
+    }
+
+    setSaving(true);
+    setError(null);
+
+    const payload = {
+      title: title.trim(),
+      summary: summary.trim(),
+      project_id: Number(projectId),
+      assignee_id: assigneeIds[0] ?? null,
+      status,
+      priority,
+      labels: parseLabels(labels),
+      deadline: deadline || null,
+      drive_link_required: driveLinkRequired,
+    };
+
     try {
-      setError(null);
-
-      await onCreate({
-        title,
-        summary,
-        status: form.status,
-        priority: form.priority,
-        project_id: form.project_id,
-        assignee_id:
-          form.assignee_ids[0] ?? null,
-        assignee_ids: form.assignee_ids,
-        assignment_mode: form.assignment_mode,
-        labels: form.labels
-          .split(",")
-          .map((label) => label.trim())
-          .filter(Boolean),
-        deadline: toApiIstTimestamp(form.deadline) ?? null,
-        drive_link_required: form.drive_link_required,
-      });
-
-      setOpen(false);
-      resetForm();
-    } catch {
-      setError("Failed to create ticket.");
+      if (assigneeIds.length > 1 || (assigneeIds.length === 1 && mode === "common")) {
+        const result = await createBulkTickets({
+          ...payload,
+          assignee_ids: assigneeIds,
+          assignment_mode: mode,
+        });
+        onCreated(result.tickets);
+      } else {
+        onCreated([await createTicket(payload)]);
+      }
+      onOpenChange(false);
+    } catch (err) {
+      setError(messageFrom(err, "The ticket wasn't created. Try again."));
+      setSaving(false);
     }
   }
 
   return (
-    <>
-      <Button
-        className="rounded-full"
-        onClick={handleCreateClick}
-      >
-        <Plus className="mr-2 h-4 w-4" />
-        {triggerLabel}
-      </Button>
+    <form onSubmit={handleSubmit} className="space-y-5">
+      <DialogHeader>
+        <DialogTitle>New ticket</DialogTitle>
+        <DialogDescription>
+          Describe one piece of work someone can pick up and finish.
+        </DialogDescription>
+      </DialogHeader>
 
-      <Dialog
-        open={open}
-        onOpenChange={handleOpenChange}
-      >
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>
-              Create ticket
-            </DialogTitle>
+      <Field label="Title">
+        {(id) => (
+          <Input
+            id={id}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Recalibrate the IMU after the chassis swap"
+            maxLength={255}
+            autoFocus
+          />
+        )}
+      </Field>
 
-            <DialogDescription>
-              {projectName
-                ? `Create a ticket for ${projectName}.`
-                : "Add a new issue to the workspace."}
-            </DialogDescription>
-          </DialogHeader>
+      <Field label="Summary">
+        {(id) => (
+          <Textarea
+            id={id}
+            value={summary}
+            onChange={(e) => setSummary(e.target.value)}
+            placeholder="What needs doing, and how will we know it's done?"
+            rows={4}
+          />
+        )}
+      </Field>
 
-          <form
-            onSubmit={handleSubmit}
-            className="space-y-5"
-          >
-            <div className="space-y-2">
-              <label className="text-sm font-medium">
-                Title
-              </label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Project">
+          {(id) => (
+            <OptionSelect
+              id={id}
+              value={projectId}
+              onChange={setProjectId}
+              options={projectOptions(openProjects)}
+              placeholder="Choose a project"
+            />
+          )}
+        </Field>
+        <Field label="Starting status" hint="Backlog moves to To do, or In progress once assigned.">
+          {(id) => (
+            <OptionSelect
+              id={id}
+              value={status}
+              onChange={(v) => setStatus(v as TicketStatus)}
+              options={creationStatusOptions}
+            />
+          )}
+        </Field>
+        <Field label="Priority">
+          {(id) => (
+            <OptionSelect
+              id={id}
+              value={priority}
+              onChange={(v) => setPriority(v as Priority)}
+              options={priorityOptions}
+            />
+          )}
+        </Field>
+      </div>
 
-              <Input
-                value={form.title}
-                onChange={(e) =>
-                  setForm((current) => ({
-                    ...current,
-                    title: e.target.value,
-                  }))
-                }
-                placeholder="Add robot state timeline"
-              />
-            </div>
+      <Field label="Assignees" hint={assigneeIds.length === 0 ? "Leave empty to create it unassigned." : undefined}>
+        {(id) => (
+          <AssigneePicker
+            id={id}
+            people={assignable}
+            value={assigneeIds}
+            onChange={setAssigneeIds}
+          />
+        )}
+      </Field>
 
-            <div className="space-y-2">
-              <label className="text-sm font-medium">
-                Summary
-              </label>
-
-              <Textarea
-                value={form.summary}
-                onChange={(e) =>
-                  setForm((current) => ({
-                    ...current,
-                    summary: e.target.value,
-                  }))
-                }
-                placeholder="Explain what needs to be done..."
-                className="min-h-28"
-              />
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <label className="text-sm font-medium">
-                  Project
-                </label>
-
-                {projectId ? (
-                  <div className="flex h-10 items-center rounded-md border border-[#262626] bg-[#141414] px-3 text-sm text-white">
-                    {projectName ??
-                      projects.find(
-                        (project) =>
-                          project.id === projectId,
-                      )?.name ??
-                      `Project #${projectId}`}
-                  </div>
-                ) : (
-                  <Select
-                    value={
-                      form.project_id === ""
-                        ? undefined
-                        : String(form.project_id)
-                    }
-                    onValueChange={(value) =>
-                      setForm((current) => ({
-                        ...current,
-                        project_id: Number(value),
-                      }))
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select project" />
-                    </SelectTrigger>
-
-                    <SelectContent>
-                      {projects.map((project) => (
-                        <SelectItem
-                          key={project.id}
-                          value={String(project.id)}
-                        >
-                          {project.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-sm font-medium">
-                  Assignees
-                </label>
-
-                <div className="space-y-3 rounded-[14px] border border-[#262626] bg-[#141414] p-3">
-                  <Input
-                    value={searchTerm}
-                    onChange={(event) =>
-                      setSearchTerm(event.target.value)
-                    }
-                    placeholder="Search members"
-                  />
-
-                  <div className="flex flex-wrap gap-2">
-                    {selectedAssignees.length === 0 ? (
-                      <span className="text-xs text-[#A0A0A0]">
-                        No assignees selected
-                      </span>
-                    ) : (
-                      selectedAssignees.map((user) => (
-                        <button
-                          key={user.id}
-                          type="button"
-                          onClick={() =>
-                            toggleAssignee(user.id)
-                          }
-                          className="inline-flex items-center gap-2 rounded-full border border-[var(--accent-color)]/40 bg-[color-mix(in_srgb,var(--accent-color)_10%,transparent)] px-2.5 py-1 text-xs text-white"
-                        >
-                          {user.full_name}
-                          <span aria-hidden="true">×</span>
-                        </button>
-                      ))
-                    )}
-                  </div>
-
-                  <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-[#262626] bg-[#0D0D0D] p-2">
-                    {filteredUsers.length === 0 ? (
-                      <p className="px-2 py-1 text-xs text-[#A0A0A0]">
-                        No matching members found.
-                      </p>
-                    ) : (
-                      filteredUsers.map((user) => (
-                        <button
-                          key={user.id}
-                          type="button"
-                          onClick={() =>
-                            toggleAssignee(user.id)
-                          }
-                          className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-sm text-white hover:bg-[#1A1A1A]"
-                        >
-                          <span>{user.full_name}</span>
-                          <span className="text-xs text-[#A0A0A0]">
-                            {user.department}
-                          </span>
-                        </button>
-                      ))
-                    )}
-                  </div>
-                </div>
-
-                <p className="text-xs text-[#A0A0A0]">
-                  {form.assignee_ids.length === 0
-                    ? "No assignee selected — the ticket will be created unassigned."
-                    : `${form.assignee_ids.length} assignee${form.assignee_ids.length === 1 ? "" : "s"} selected — ${expectedTicketCount} ticket${expectedTicketCount === 1 ? "" : "s"} will be created.`}
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-sm font-medium">
-                  Assignment mode
-                </label>
-
-                <Select
-                  value={form.assignment_mode}
-                  onValueChange={(value) =>
-                    setForm((current) => ({
-                      ...current,
-                      assignment_mode:
-                        value === "common"
-                          ? "common"
-                          : "individual",
-                    }))
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-
-                  <SelectContent>
-                    <SelectItem value="individual">
-                      Individual tickets
-                    </SelectItem>
-                    <SelectItem value="common">
-                      Common ticket
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-sm font-medium">
-                  Status
-                </label>
-
-                <Select
-                  value={form.status}
-                  onValueChange={(value) =>
-                    setForm((current) => ({
-                      ...current,
-                      status:
-                        value as TicketStatus,
-                    }))
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-
-                  <SelectContent>
-                    {statusOptions.map((status) => (
-                      <SelectItem
-                        key={status}
-                        value={status}
-                      >
-                        {status}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-sm font-medium">
-                  Priority
-                </label>
-
-                <Select
-                  value={form.priority}
-                  onValueChange={(value) =>
-                    setForm((current) => ({
-                      ...current,
-                      priority:
-                        value as Priority,
-                    }))
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-
-                  <SelectContent>
-                    {priorityOptions.map(
-                      (priority) => (
-                        <SelectItem
-                          key={priority}
-                          value={priority}
-                        >
-                          {priority}
-                        </SelectItem>
-                      ),
-                    )}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <label className="text-sm font-medium">
-                  Deadline
-                </label>
-
-                <Input
-                  type="datetime-local"
-                  value={form.deadline}
-                  onChange={(e) =>
-                    setForm((current) => ({
-                      ...current,
-                      deadline: e.target.value,
-                    }))
-                  }
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="flex items-center gap-2 text-sm font-medium">
-                  <input
-                    type="checkbox"
-                    checked={form.drive_link_required}
-                    onChange={(e) =>
-                      setForm((current) => ({
-                        ...current,
-                        drive_link_required: e.target.checked,
-                      }))
-                    }
-                    className="h-4 w-4 rounded border-[#262626] bg-[#141414]"
-                  />
-                  Allow assignees to submit a Google Drive link
-                </label>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium">
-                Labels
-              </label>
-
-              <Input
-                value={form.labels}
-                onChange={(e) =>
-                  setForm((current) => ({
-                    ...current,
-                    labels: e.target.value,
-                  }))
-                }
-                placeholder="UI, Robotics, Debugging"
-              />
-
-              <p className="text-xs text-muted-foreground">
-                Separate labels with commas.
-              </p>
-            </div>
-
-            {error ? (
-              <div className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-                {error}
-              </div>
-            ) : null}
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() =>
-                  handleOpenChange(false)
-                }
+      {assigneeIds.length > 1 && (
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">How to split the work</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(
+              [
+                ["individual", "A ticket each", `${assigneeIds.length} tickets, one per person.`],
+                ["common", "One shared ticket", "Everyone works on the same ticket."],
+              ] as const
+            ).map(([value, label, help]) => (
+              <label
+                key={value}
+                className="flex cursor-pointer gap-2.5 rounded-md border border-input p-3 text-sm has-checked:border-primary has-checked:bg-primary/5 has-focus-visible:ring-2 has-focus-visible:ring-ring"
               >
-                Cancel
-              </Button>
+                <input
+                  type="radio"
+                  name="assignment-mode"
+                  value={value}
+                  checked={mode === value}
+                  onChange={() => setMode(value)}
+                  className="mt-0.5 accent-primary"
+                />
+                <span>
+                  <span className="block font-medium">{label}</span>
+                  <span className="text-muted-foreground">{help}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
-              <Button type="submit">
-                Create Ticket
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-    </>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Deadline (IST)" hint="Overdue work that hasn't been submitted returns to the backlog.">
+          {(id) => (
+            <Input
+              id={id}
+              type="datetime-local"
+              value={deadline}
+              onChange={(e) => setDeadline(e.target.value)}
+            />
+          )}
+        </Field>
+        <label className="flex items-start gap-2.5 self-start pt-7 text-sm">
+          <input
+            type="checkbox"
+            checked={driveLinkRequired}
+            onChange={(e) => setDriveLinkRequired(e.target.checked)}
+            className="mt-0.5 size-4 accent-primary"
+          />
+          <span>
+            <span className="block font-medium">Require a Google Drive link</span>
+            <span className="text-muted-foreground">Assignees attach their work when they submit it for review.</span>
+          </span>
+        </label>
+      </div>
+
+      <Field label="Labels" hint="Separate labels with commas.">
+        {(id) => (
+          <Input
+            id={id}
+            value={labels}
+            onChange={(e) => setLabels(e.target.value)}
+            placeholder="sensors, firmware"
+          />
+        )}
+      </Field>
+
+      <FormError message={error} />
+
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={saving}>
+          {saving && <Loader2 className="animate-spin" />}
+          {ticketCount > 1 ? `Create ${ticketCount} tickets` : "Create ticket"}
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }

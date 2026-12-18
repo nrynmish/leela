@@ -12,7 +12,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.enums import TicketPriority, TicketStatus
-from app.db.database import Base
+from app.db.database import Base, utcnow_aware
 
 
 class TicketAssignee(Base):
@@ -80,7 +80,7 @@ class TicketDeadlineHistory(Base):
 
     changed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
-        default=datetime.utcnow,
+        default=utcnow_aware,
         nullable=False,
     )
 
@@ -209,13 +209,13 @@ class Ticket(Base):
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
-        default=datetime.utcnow,
+        default=utcnow_aware,
         nullable=False,
     )
 
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=utcnow_aware,
+        onupdate=utcnow_aware,
         nullable=False,
     )

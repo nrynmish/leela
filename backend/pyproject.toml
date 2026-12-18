@@ -1,0 +1,21 @@
+[project]
+name = "leela-backend"
+version = "0.1.0"
+description = "Leela project tracker API (FastAPI)"
+requires-python = ">=3.12"
+# Keep in sync with requirements.txt (used for local installs).
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "sqlalchemy",
+    "psycopg[binary]",
+    "alembic",
+    "python-jose[cryptography]",
+    "pwdlib[argon2]",
+    "python-dotenv",
+    "pydantic-settings",
+    "email-validator",
+]
+
+[tool.vercel]
+entrypoint = "app.main:app"

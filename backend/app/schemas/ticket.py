@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.core.enums import TicketPriority, TicketStatus
 
@@ -60,6 +60,14 @@ class TicketUpdate(BaseModel):
     drive_link_required: bool | None = None
 
     reason: str | None = None
+
+    @field_validator("title", "summary", "status", "priority", "labels", "project_id", "drive_link_required")
+    @classmethod
+    def reject_null(cls, value):
+        # Omit a field to leave it unchanged; null would violate NOT NULL.
+        if value is None:
+            raise ValueError("may not be null")
+        return value
 
 
 class BulkTicketCreate(BaseModel):

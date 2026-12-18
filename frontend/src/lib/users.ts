@@ -6,15 +6,25 @@ export type UserRoleUpdate = {
   department: string | null;
 };
 
-export async function getUsers(): Promise<User[]> {
+/** Teams a user can belong to. */
+export const DEPARTMENTS = [
+  "Software",
+  "Mechanical",
+  "Electrical",
+  "Research and Outreach",
+] as const;
+
+/** Approved users, for assignment pickers. */
+export function getUsers(): Promise<User[]> {
   return apiFetch("/users");
 }
 
-export async function getAdminUsers(): Promise<User[]> {
+/** Every account, any status. Admin only. */
+export function getAdminUsers(): Promise<User[]> {
   return apiFetch("/admin/users");
 }
 
-export async function updateUserDepartment(
+export function updateUserDepartment(
   userId: number,
   department: string,
 ): Promise<User> {
@@ -24,7 +34,7 @@ export async function updateUserDepartment(
   });
 }
 
-export async function updateUserRole(
+export function updateUserRole(
   userId: number,
   payload: UserRoleUpdate,
 ): Promise<User> {
@@ -35,7 +45,5 @@ export async function updateUserRole(
 }
 
 export async function deleteUser(userId: number): Promise<void> {
-  await apiFetch(`/admin/users/${userId}`, {
-    method: "DELETE",
-  });
+  await apiFetch(`/admin/users/${userId}`, { method: "DELETE" });
 }

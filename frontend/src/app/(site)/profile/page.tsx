@@ -1,138 +1,97 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-
-import { AdminProfile } from "@/components/profile/admin-profile";
-import { HeadProfile } from "@/components/profile/head-profile";
-import { MemberProfile } from "@/components/profile/member-profile";
-
-import { getProjects } from "@/lib/projects";
-import type { Project } from "@/lib/projects";
-
-import { getTickets } from "@/lib/tickets";
-import type { Ticket } from "@/lib/tickets";
-
-import type {
-  ActivityItem,
-  CompleteProfile,
-} from "@/lib/profile-types";
-
+import { PageHeader } from "@/components/common/page-header";
+import { Section } from "@/components/common/section";
+import { EmptyState, ErrorState, LoadingRows } from "@/components/common/states";
+import { UserAvatar } from "@/components/common/user-avatar";
+import { TicketRow } from "@/components/tickets/ticket-row";
+import { parseApiDate } from "@/lib/format";
+import { ROLE_LABEL } from "@/lib/rbac";
+import { useWorkspace } from "@/lib/use-workspace";
 import { useAuthStore } from "@/store/auth-store";
-
-function formatActivityTime(timestamp: string) {
-  return new Intl.DateTimeFormat("en-IN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(timestamp));
-}
+import { assigneesOf } from "@/lib/ticket-meta";
 
 export default function ProfilePage() {
-  const authUser = useAuthStore(
-    (state) => state.user,
-  );
+  const user = useAuthStore((state) => state.user);
+  const { projects, tickets, loading, error, reload } = useWorkspace();
 
-  const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
+  if (!user) return null;
 
-  useEffect(() => {
-    async function loadProfileData() {
-      try {
-        const [ticketData, projectData] =
-          await Promise.all([
-            getTickets(),
-            getProjects(),
-          ]);
+  const projectName = new Map(projects.map((p) => [p.id, p.name]));
+  const assigned = tickets.filter((t) => assigneesOf(t).some((a) => a.id === user.id));
+  const open = assigned.filter((t) => t.status !== "done");
+  const created = tickets.filter((t) => t.created_by === user.id);
+  const byRecent = (a: { updated_at: string }, b: { updated_at: string }) =>
+    parseApiDate(b.updated_at).getTime() - parseApiDate(a.updated_at).getTime();
 
-        setTickets(ticketData);
-        setProjects(projectData);
-      } finally {
-        setLoading(false);
-      }
-    }
+  const stats = [
+    { label: "Open, assigned to you", value: open.length },
+    { label: "Completed", value: assigned.length - open.length },
+    ...(user.role === "member"
+      ? []
+      : [
+          { label: "Tickets you created", value: created.length },
+          {
+            label: "Projects you lead",
+            value: projects.filter((p) => p.created_by === user.id && p.status === "active").length,
+          },
+        ]),
+  ];
 
-    loadProfileData();
-  }, []);
-
-  const profile = useMemo<CompleteProfile | null>(() => {
-    if (!authUser) {
-      return null;
-    }
-
-    const assignedTickets = tickets.filter(
-      (ticket) =>
-        ticket.assignee?.id === authUser.id,
-    );
-
-    const createdTickets = tickets.filter(
-      (ticket) =>
-        ticket.created_by === authUser.id,
-    );
-
-    const relevantTickets =
-      authUser.role === "member"
-        ? assignedTickets
-        : createdTickets;
-
-    const completedTickets =
-      assignedTickets.filter(
-        (ticket) => ticket.status === "done",
-      );
-
-    const activeProjects = projects.filter(
-      (project) =>
-        project.status === "active" &&
-        project.created_by === authUser.id,
-    );
-
-    const activity: ActivityItem[] =
-      [...relevantTickets]
-        .sort(
-          (a, b) =>
-            new Date(b.updated_at).getTime() -
-            new Date(a.updated_at).getTime(),
-        )
-        .slice(0, 5)
-        .map((ticket) => ({
-          id: String(ticket.id),
-          action: `Updated ${ticket.key}: ${ticket.title}`,
-          timestamp: formatActivityTime(
-            ticket.updated_at,
-          ),
-        }));
-
-    return {
-      ...authUser,
-      stats: {
-        ticketsAssigned: assignedTickets.length,
-        ticketsCompleted: completedTickets.length,
-        activeProjects: activeProjects.length,
-      },
-      activity,
-    };
-  }, [
-    authUser,
-    projects,
-    tickets,
-  ]);
-
-  if (!authUser || loading || !profile) {
-    return (
-      <div className="flex min-h-[400px] items-center justify-center">
-        <p className="text-sm text-muted-foreground">
-          Loading profile...
-        </p>
+  return (
+    <>
+      <div className="mb-2 flex items-center gap-5">
+        <UserAvatar name={user.full_name} size="lg" />
+        <div className="min-w-0 flex-1">
+          <PageHeader
+            title={user.full_name}
+            description={`${ROLE_LABEL[user.role]}, ${user.department}`}
+          />
+        </div>
       </div>
-    );
-  }
 
-  if (profile.role === "member") {
-    return <MemberProfile user={profile} />;
-  }
+      <dl className="mb-12 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+        <dt className="text-muted-foreground">Roll number</dt>
+        <dd className="tabular-nums">{user.roll_no}</dd>
+        <dt className="text-muted-foreground">Email</dt>
+        <dd>
+          <a href={`mailto:${user.email}`} className="underline decoration-border underline-offset-4 hover:decoration-foreground">
+            {user.email}
+          </a>
+        </dd>
+      </dl>
 
-  if (profile.role === "head") {
-    return <HeadProfile user={profile} />;
-  }
+      {error ? (
+        <ErrorState message={error} onRetry={reload} />
+      ) : (
+        <div className="space-y-12">
+          <dl className="grid grid-cols-2 gap-6 border-y py-6 sm:grid-cols-4">
+            {stats.map((stat) => (
+              <div key={stat.label}>
+                <dt className="text-sm text-muted-foreground">{stat.label}</dt>
+                <dd className="mt-1 font-display text-3xl">{loading ? "–" : stat.value}</dd>
+              </div>
+            ))}
+          </dl>
 
-  return <AdminProfile user={profile} />;
+          <Section title="Your open tickets">
+            {loading ? (
+              <LoadingRows rows={3} />
+            ) : open.length ? (
+              <div className="divide-y">
+                {[...open].sort(byRecent).map((ticket) => (
+                  <TicketRow key={ticket.id} ticket={ticket} projectName={projectName.get(ticket.project_id)} />
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                title="No open tickets"
+                description="Tickets assigned to you will be listed here until they're done."
+              />
+            )}
+          </Section>
+        </div>
+      )}
+    </>
+  );
 }
