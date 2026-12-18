@@ -2,16 +2,18 @@
 
 import { useState } from "react";
 
-import { timeAgo } from "@/lib/format";
 import { TICKET_STATUSES, assigneesOf } from "@/lib/ticket-meta";
 import type { Ticket, TicketStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 import {
   AssigneeStack,
+  DueChip,
   Labels,
   PriorityMark,
-  TicketDeadline,
+  TaskIcon,
+  TicketKey,
+  UnassignedAvatar,
 } from "./ticket-marks";
 
 const DRAG_TYPE = "application/x-leela-ticket";
@@ -49,12 +51,7 @@ export function TicketsBoard({
 
   return (
     <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
-      {canDrag && (
-        <p className="mb-3 text-xs text-muted-foreground">
-          Drag a card to another column to change its status.
-        </p>
-      )}
-      <div className="grid min-w-[64rem] grid-cols-5 gap-3">
+      <div className="grid min-w-[68rem] grid-cols-5 gap-2">
         {TICKET_STATUSES.map((status) => {
           const column = tickets.filter((t) => t.status === status.value);
           const isTarget = over === status.value;
@@ -84,62 +81,65 @@ export function TicketsBoard({
               }
               onDrop={canDrag ? (e) => drop(status.value, e) : undefined}
               className={cn(
-                "flex flex-col rounded-lg bg-muted/60 transition-shadow",
-                isTarget && "ring-2 ring-primary/60",
+                "flex min-h-[calc(100vh-17rem)] flex-col rounded-[4px] bg-sunken transition-colors",
+                isTarget && "bg-accent outline-2 outline-dashed outline-primary/50",
               )}
             >
-              <span className={cn("h-0.5 rounded-t-lg", status.color)} />
-              <h2 className="flex items-center justify-between px-3 pt-2.5 pb-2 text-sm font-medium">
+              <h2 className="flex items-center gap-2 px-3 pt-3 pb-2 text-xs font-semibold text-muted-foreground uppercase">
                 {status.label}
-                <span className="text-xs font-normal text-muted-foreground tabular-nums">
-                  {column.length}
-                </span>
+                <span className="font-normal tabular-nums">{column.length}</span>
+                {status.value === "done" && column.length > 0 && (
+                  <span aria-hidden className="ml-auto text-success">&#10003;</span>
+                )}
               </h2>
 
-              <div className="flex min-h-16 flex-1 flex-col gap-2 px-2 pb-2">
-                {column.map((ticket) => (
-                  <button
-                    key={ticket.id}
-                    type="button"
-                    draggable={canDrag}
-                    onDragStart={
-                      canDrag
-                        ? (e) => {
-                            e.dataTransfer.setData(DRAG_TYPE, String(ticket.id));
-                            e.dataTransfer.effectAllowed = "move";
-                            setDragging(ticket.id);
-                          }
-                        : undefined
-                    }
-                    onDragEnd={canDrag ? () => { setDragging(null); setOver(null); } : undefined}
-                    onClick={() => onOpen(ticket)}
-                    className={cn(
-                      "flex flex-col gap-2.5 rounded-md border bg-card p-3 text-left shadow-xs transition-colors outline-none hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring",
-                      canDrag && "cursor-grab active:cursor-grabbing",
-                      dragging === ticket.id && "opacity-50",
-                    )}
-                  >
-                    <span className="flex items-center justify-between">
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        {ticket.key}
-                      </span>
-                      <PriorityMark priority={ticket.priority} />
-                    </span>
-                    <span className="text-sm leading-snug font-medium">
-                      {ticket.title}
-                    </span>
-                    <Labels labels={ticket.labels} />
-                    <TicketDeadline ticket={ticket} />
-                    <span className="flex items-center justify-between text-xs text-muted-foreground">
-                      <span>{timeAgo(ticket.updated_at)}</span>
-                      {assigneesOf(ticket).length ? (
-                        <AssigneeStack assignees={assigneesOf(ticket)} />
-                      ) : (
-                        <span>Unassigned</span>
+              <div className="flex flex-1 flex-col gap-1.5 px-1.5 pb-1.5">
+                {column.map((ticket) => {
+                  const people = assigneesOf(ticket);
+                  return (
+                    <button
+                      key={ticket.id}
+                      type="button"
+                      draggable={canDrag}
+                      onDragStart={
+                        canDrag
+                          ? (e) => {
+                              e.dataTransfer.setData(DRAG_TYPE, String(ticket.id));
+                              e.dataTransfer.effectAllowed = "move";
+                              setDragging(ticket.id);
+                            }
+                          : undefined
+                      }
+                      onDragEnd={canDrag ? () => { setDragging(null); setOver(null); } : undefined}
+                      onClick={() => onOpen(ticket)}
+                      className={cn(
+                        "flex flex-col gap-2.5 rounded-[3px] bg-card p-3 text-left shadow-[0_1px_1px_rgba(9,30,66,.25),0_0_1px_rgba(9,30,66,.31)] outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring dark:shadow-[0_0_0_1px_#38414a]",
+                        canDrag && "cursor-grab active:cursor-grabbing",
+                        dragging === ticket.id && "opacity-40",
                       )}
-                    </span>
-                  </button>
-                ))}
+                    >
+                      <span className="text-sm leading-snug">{ticket.title}</span>
+                      <Labels labels={ticket.labels} />
+                      {ticket.deadline && (
+                        <span className="flex">
+                          <DueChip ticket={ticket} />
+                        </span>
+                      )}
+                      <span className="flex items-center gap-1.5">
+                        <TaskIcon />
+                        <TicketKey ticket={ticket} />
+                        <span className="ml-auto flex items-center gap-1.5">
+                          <PriorityMark priority={ticket.priority} />
+                          {people.length ? (
+                            <AssigneeStack assignees={people} max={2} />
+                          ) : (
+                            <UnassignedAvatar />
+                          )}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </section>
           );

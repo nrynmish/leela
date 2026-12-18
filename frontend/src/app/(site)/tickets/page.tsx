@@ -2,7 +2,7 @@
 
 import { Suspense, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Plus, Search } from "lucide-react";
+import { Kanban, List, Search } from "lucide-react";
 
 import { OptionSelect } from "@/components/common/form-field";
 import { PageHeader } from "@/components/common/page-header";
@@ -13,7 +13,8 @@ import { TicketsBoard } from "@/components/tickets/tickets-board";
 import { TicketsTable } from "@/components/tickets/tickets-table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { UserAvatar } from "@/components/common/user-avatar";
+import { cn } from "@/lib/utils";
 import { messageFrom } from "@/lib/api";
 import { can } from "@/lib/rbac";
 import { updateTicket } from "@/lib/tickets";
@@ -42,10 +43,26 @@ function TicketsView() {
   const { projects, tickets, users, loading, error, reload, setTickets } =
     useWorkspace();
 
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
   const [projectFilter, setProjectFilter] = useState(ALL);
+  const [people, setPeople] = useState<number[]>([]);
   const [view, setView] = useState<"board" | "table">("board");
-  const [creating, setCreating] = useState(false);
+  // The top bar's Create button lands here with ?create=1.
+  const [creating, setCreating] = useState(() => searchParams.get("create") === "1");
+
+  // A new search from the top bar replaces the current one.
+  const urlQuery = searchParams.get("q");
+  const [lastUrlQuery, setLastUrlQuery] = useState(urlQuery);
+  if (urlQuery !== lastUrlQuery) {
+    setLastUrlQuery(urlQuery);
+    setQuery(urlQuery ?? "");
+  }
+  const wantsCreate = searchParams.get("create") === "1";
+  const [lastWantsCreate, setLastWantsCreate] = useState(wantsCreate);
+  if (wantsCreate !== lastWantsCreate) {
+    setLastWantsCreate(wantsCreate);
+    if (wantsCreate) setCreating(true);
+  }
   const [moveError, setMoveError] = useState<string | null>(null);
 
   async function moveTicket(ticket: Ticket, status: TicketStatus) {
@@ -82,9 +99,10 @@ function TicketsView() {
     const q = query.trim().toLowerCase();
 
     return tickets.filter((ticket) => {
-      const people = assigneesOf(ticket);
+      const assigned = assigneesOf(ticket);
 
-      if (projectFilter === MINE && !people.some((p) => p.id === user?.id)) return false;
+      if (projectFilter === MINE && !assigned.some((p) => p.id === user?.id)) return false;
+      if (people.length && !assigned.some((p) => people.includes(p.id))) return false;
       if (projectFilter !== ALL && projectFilter !== MINE && ticket.project_id !== Number(projectFilter)) {
         return false;
       }
@@ -95,10 +113,27 @@ function TicketsView() {
         ticket.key.toLowerCase().includes(q) ||
         ticket.summary.toLowerCase().includes(q) ||
         ticket.labels.some((label) => label.toLowerCase().includes(q)) ||
-        people.some((p) => p.name.toLowerCase().includes(q))
+        assigned.some((p) => p.name.toLowerCase().includes(q))
       );
     });
-  }, [tickets, query, projectFilter, user?.id]);
+  }, [tickets, query, projectFilter, people, user?.id]);
+
+  // Everyone with work on the board, for the avatar filter.
+  const boardPeople = useMemo(() => {
+    const seen = new Map<number, string>();
+    for (const ticket of tickets) {
+      for (const person of assigneesOf(ticket)) seen.set(person.id, person.name);
+    }
+    return [...seen].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  }, [tickets]);
+
+  function togglePerson(id: number) {
+    setPeople((current) =>
+      current.includes(id) ? current.filter((p) => p !== id) : [...current, id],
+    );
+  }
+
+  const filtersOn = Boolean(query || people.length || projectFilter !== ALL);
 
   const scopeOptions = [
     { value: ALL, label: "All projects" },
@@ -109,42 +144,100 @@ function TicketsView() {
   return (
     <>
       <PageHeader
-        title="Tickets"
-        description="Everything the team is building, fixing and testing."
-        actions={
-          can(user, "ticket:create") && (
-            <Button onClick={() => setCreating(true)} disabled={loading || projects.length === 0}>
-              <Plus />
-              New ticket
-            </Button>
-          )
-        }
+        breadcrumbs={[{ label: "UGV-DTU", href: "/dashboard" }, { label: "Tickets" }]}
+        title={view === "board" ? "Board" : "All tickets"}
       />
 
-      <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center">
-        <div className="relative md:w-72">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="relative w-full sm:w-56">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by title, key, label or person"
+            placeholder="Search this board"
             aria-label="Search tickets"
-            className="pl-9"
+            className="pl-8"
           />
         </div>
-        <div className="md:w-56">
-          <OptionSelect value={projectFilter} onChange={setProjectFilter} options={scopeOptions} />
+
+        {boardPeople.length > 0 && (
+          <div role="group" aria-label="Filter by assignee" className="flex items-center -space-x-1 px-1">
+            {boardPeople.slice(0, 8).map((person) => {
+              const on = people.includes(person.id);
+              return (
+                <button
+                  key={person.id}
+                  type="button"
+                  aria-pressed={on}
+                  title={person.name}
+                  onClick={() => togglePerson(person.id)}
+                  className={cn(
+                    "rounded-full ring-2 transition-transform outline-none hover:z-10 hover:-translate-y-0.5 focus-visible:z-10 focus-visible:ring-ring",
+                    on ? "z-10 ring-primary" : "ring-background",
+                  )}
+                >
+                  <UserAvatar name={person.name} />
+                  <span className="sr-only">{person.name}</span>
+                </button>
+              );
+            })}
+            {boardPeople.length > 8 && (
+              <span className="inline-flex size-8 items-center justify-center rounded-full bg-muted text-xs font-medium ring-2 ring-background">
+                +{boardPeople.length - 8}
+              </span>
+            )}
+          </div>
+        )}
+
+        <div className="w-full sm:w-52">
+          <OptionSelect
+            value={projectFilter}
+            onChange={setProjectFilter}
+            options={scopeOptions}
+            aria-label="Project"
+          />
         </div>
-        <Tabs
-          value={view}
-          onValueChange={(v) => setView(v as "board" | "table")}
-          className="md:ml-auto"
+
+        {filtersOn && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setQuery("");
+              setPeople([]);
+              setProjectFilter(ALL);
+            }}
+          >
+            Clear filters
+          </Button>
+        )}
+
+        <div
+          role="group"
+          aria-label="Layout"
+          className="ml-auto inline-flex rounded-[3px] border border-input p-0.5"
         >
-          <TabsList aria-label="Layout">
-            <TabsTrigger value="board">Board</TabsTrigger>
-            <TabsTrigger value="table">Table</TabsTrigger>
-          </TabsList>
-        </Tabs>
+          {(
+            [
+              { value: "board", label: "Board", Icon: Kanban },
+              { value: "table", label: "List", Icon: List },
+            ] as const
+          ).map(({ value, label, Icon }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={view === value}
+              onClick={() => setView(value)}
+              className={cn(
+                "inline-flex h-7 items-center gap-1.5 rounded-[2px] px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                view === value ? "bg-accent font-medium text-accent-foreground" : "hover:bg-muted",
+              )}
+            >
+              <Icon className="size-4" />
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {error ? (
@@ -156,7 +249,7 @@ function TicketsView() {
           title={tickets.length ? "No tickets match" : "No tickets yet"}
           description={
             tickets.length
-              ? "Try another search term or project."
+              ? "Try another search term, person or project."
               : can(user, "ticket:create")
                 ? projects.length
                   ? "Create the first ticket to start tracking work."
@@ -180,8 +273,12 @@ function TicketsView() {
       )}
 
       <CreateTicketDialog
-        open={creating}
-        onOpenChange={setCreating}
+        // Wait for projects, so the form can pick a default project.
+        open={creating && !loading}
+        onOpenChange={(open) => {
+          setCreating(open);
+          if (!open && wantsCreate) router.replace(pathname, { scroll: false });
+        }}
         projects={projects}
         users={users}
         currentUser={user}

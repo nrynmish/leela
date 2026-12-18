@@ -5,7 +5,6 @@ import Link from "next/link";
 import { Loader2 } from "lucide-react";
 
 import { Field, FormError, OptionSelect } from "@/components/common/form-field";
-import { Wordmark } from "@/components/common/wordmark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError, messageFrom } from "@/lib/api";
@@ -65,14 +64,13 @@ export function RegisterForm() {
 
   if (sentFor) {
     return (
-      <div className="w-full max-w-sm">
-        <Wordmark size="lg" />
-        <h1 className="mt-10 font-display text-2xl">Request sent</h1>
-        <p className="mt-3 text-muted-foreground">
+      <div>
+        <h1 className="text-center text-base font-semibold">Request sent</h1>
+        <p className="mt-3 text-center text-sm text-muted-foreground">
           Thanks, {sentFor.split(" ")[0]}. An admin will review your request.
           Once it&apos;s approved, sign in with your roll number and password.
         </p>
-        <Button render={<Link href="/login" />} nativeButton={false} size="lg" className="mt-8 w-full">
+        <Button render={<Link href="/login" />} nativeButton={false} className="mt-6 h-10 w-full">
           Go to sign in
         </Button>
       </div>
@@ -80,15 +78,13 @@ export function RegisterForm() {
   }
 
   return (
-    <div className="w-full max-w-sm">
-      <Wordmark size="lg" />
-
-      <h1 className="mt-8 font-display text-2xl">Request an account</h1>
-      <p className="mt-2 text-muted-foreground">
+    <div>
+      <h1 className="text-center text-base font-semibold">Request an account</h1>
+      <p className="mt-2 text-center text-sm text-muted-foreground">
         An admin approves every new account before it can sign in.
       </p>
 
-      <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+      <form onSubmit={handleSubmit} className="mt-6 space-y-4">
         <Field label="Full name">
           {(id) => (
             <Input id={id} autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} required maxLength={255} autoFocus />
@@ -128,15 +124,15 @@ export function RegisterForm() {
 
         <FormError message={error} />
 
-        <Button type="submit" size="lg" className="w-full" disabled={loading}>
+        <Button type="submit" className="h-10 w-full" disabled={loading}>
           {loading && <Loader2 className="animate-spin" />}
           {loading ? "Sending request" : "Send request"}
         </Button>
       </form>
 
-      <p className="mt-8 text-sm text-muted-foreground">
+      <p className="mt-6 border-t pt-5 text-center text-sm text-muted-foreground">
         Already approved?{" "}
-        <Link href="/login" className="font-medium text-foreground underline underline-offset-4 hover:text-signal-ink">
+        <Link href="/login" className="font-medium text-primary hover:underline">
           Sign in
         </Link>
       </p>

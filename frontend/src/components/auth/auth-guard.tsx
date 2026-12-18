@@ -1,5 +1,6 @@
 "use client";
 
+import { LeelaMark } from "@/components/common/wordmark";
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -24,9 +25,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         className="flex min-h-screen items-center justify-center"
         aria-busy="true"
       >
-        <span className="font-display text-sm text-muted-foreground">
-          Leela
-        </span>
+        <LeelaMark className="size-10 animate-pulse" title="Loading Leela" />
       </div>
     );
   }

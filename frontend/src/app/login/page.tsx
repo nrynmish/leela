@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { AuthFrame } from "@/components/auth/auth-frame";
 import { LoginForm } from "@/components/auth/login-form";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -18,8 +19,8 @@ export default async function LoginPage({
       : "/dashboard";
 
   return (
-    <main className="grid min-h-screen place-items-center px-5 py-12">
+    <AuthFrame>
       <LoginForm redirectTo={redirectTo} />
-    </main>
+    </AuthFrame>
   );
 }

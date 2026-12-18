@@ -9,6 +9,10 @@
 - **Ticket management:** Create, view, update, and manage tickets.
 - **Role-based assignments:** Ticket assignment follows role and department permissions.
 - **Team collaboration:** Organize work around teams and departments.
+- **Team calendar:** Meetings, build sessions, field tests, competitions and
+  more, filtered by category, alongside ticket deadlines.
+- **Installable:** Leela is a progressive web app; install it from the browser
+  (Settings > App explains how on each device).
 - **Persistent storage:** PostgreSQL database managed using SQLAlchemy and Alembic.
 - **Modern interface:** Responsive frontend built with Next.js, TypeScript, and Tailwind CSS.
 
@@ -237,6 +241,10 @@ Review generated migration files before applying them.
   Members see the tickets assigned to them and submit them for review.
 - Only admins change a ticket's status directly (for example by dragging it on
   the board); otherwise status follows the review flow.
+- Calendar events are for everyone, one department, or heads and admins.
+  Members see events for everyone and their own department; heads also see the
+  leads-only ones. Heads add events (department events only for their own
+  department) and change the ones they added; admins see and change all.
 
 The backend enforces all of this; the frontend only hides what you can't do.
 
