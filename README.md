@@ -30,8 +30,7 @@
 ### Database and Infrastructure
 - PostgreSQL
 - Supabase (hosted PostgreSQL)
-- Vercel (frontend deployment)
-- Render (backend deployment)
+- Vercel (frontend and backend, as two projects)
 
 ## Project Structure
 
@@ -61,7 +60,7 @@ The exact directory structure may evolve as the application develops.
 
 Install the following before running the application locally:
 
-- Python 3.10 or a compatible version supported by the backend dependencies
+- Python 3.12 or newer
 - Node.js and npm
 - Access to a PostgreSQL database
 - Git
@@ -90,22 +89,15 @@ python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-Install the Python dependencies:
+Install the Python dependencies (including the test tools):
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
 
-Create a `.env` file inside `backend/` and configure the required environment variables.
-
-Example:
-
-```dotenv
-DATABASE_URL=your_postgresql_connection_string
-JWT_SECRET_KEY=your_secure_secret_key
-```
-
-Use the actual environment variable names expected by the backend configuration. Additional variables may be required depending on your local configuration.
+Copy `backend/.env.example` to `backend/.env` and fill it in. For local
+development over plain http, also set `COOKIE_SECURE=false`, or the browser
+will not send the session cookie.
 
 **Important:** Never commit `.env` files, database credentials, API keys, or production secrets.
 
@@ -118,6 +110,15 @@ alembic upgrade head
 ```
 
 This applies the available Alembic migrations to the configured database.
+
+Then create the first admin account (it prompts for the password):
+
+```bash
+python -m app.cli create-user --role admin --roll-no ADMIN/001 \
+  --name "Your Name" --email you@example.com --department Software
+```
+
+Everyone else signs up at `/register`, and an admin approves them on the People page.
 
 **Database warning:** Verify the target database before running migrations. If your local configuration points to the production Supabase database, migration commands will affect that database.
 
@@ -149,13 +150,13 @@ Install dependencies:
 npm install
 ```
 
-Create `.env.local` in `frontend/`:
+Copy `frontend/.env.example` to `frontend/.env.local`:
 
 ```dotenv
-NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
+API_URL=http://127.0.0.1:8000
 ```
 
-Ensure this URL matches the address at which your backend is running.
+The browser only talks to the Next.js app; it forwards `/api/*` to `API_URL`.
 
 ### 6. Start the Frontend
 
@@ -209,6 +210,12 @@ Apply database migrations:
 alembic upgrade head
 ```
 
+Run the tests against a disposable database (every table in it is dropped):
+
+```bash
+TEST_DATABASE_URL=postgresql://USER:PASSWORD@localhost:5432/leela_test pytest
+```
+
 Generate a migration after making supported model changes:
 
 ```bash
@@ -219,39 +226,64 @@ Review generated migration files before applying them.
 
 ## Authentication and Permissions
 
-Leela uses role-based access control to govern user actions and ticket assignment.
+- New accounts are created as pending members; an admin approves or rejects
+  them. Pending and rejected accounts can't sign in or use the API.
+- Sessions: a 15-minute access token kept in memory, and a refresh token in an
+  httpOnly cookie that is rotated on every use and stored server-side. Signing
+  out revokes it; Settings has "Sign out everywhere". Reusing an old refresh
+  token signs that user out on every device.
+- Admins do everything. Heads create tickets, edit and re-date the tickets they
+  created, assign members of their own department, and review submitted work.
+  Members see the tickets assigned to them and submit them for review.
+- Only admins change a ticket's status directly (for example by dragging it on
+  the board); otherwise status follows the review flow.
 
-The application includes an approval workflow for newly registered users. Ticket assignment rules restrict which users can assign work and which users can be selected as assignees.
-
-The backend is responsible for enforcing these permissions; frontend visibility alone should not be treated as an authorization boundary.
-
-Refer to the current backend implementation for the authoritative permission rules.
+The backend enforces all of this; the frontend only hides what you can't do.
 
 ## Environment Variables
 
-Environment variables should be configured locally and supplied through the deployment platform in production.
+| Variable | Where | Purpose |
+|---|---|---|
+| `DATABASE_URL` | backend | PostgreSQL connection string (`postgres://` or `postgresql://`) |
+| `JWT_SECRET_KEY` | backend | Signs access and refresh tokens. Long and random. |
+| `CRON_SECRET` | backend | Authenticates the daily Vercel Cron job (16+ random characters) |
+| `FRONTEND_URL` | backend | Optional. Frontend origin, for CORS on direct API calls |
+| `COOKIE_SECURE` | backend | Set to `false` only for local http development |
+| `API_URL` | frontend | Backend base URL that `/api/*` is forwarded to |
 
-| Variable | Purpose |
-|---|---|
-| `DATABASE_URL` | PostgreSQL connection string |
-| `JWT_SECRET_KEY` | Secret used by the authentication configuration |
-| `NEXT_PUBLIC_API_URL` | Backend API base URL used by the frontend |
+## Deployment (Vercel + Supabase)
 
-The exact names and required values depend on the current application configuration. Consult the backend settings and frontend environment-variable usage before deploying.
+Both apps deploy to Vercel from this repository, as two projects.
 
-Never expose database credentials or private secrets through variables prefixed with `NEXT_PUBLIC_`.
+**Backend project**
 
-## Deployment
+1. New Vercel project from this repo, **Root Directory** `backend`.
+   Vercel detects FastAPI; `pyproject.toml` points it at `app.main:app`.
+2. Environment variables: `DATABASE_URL`, `JWT_SECRET_KEY`, `CRON_SECRET`.
+   For `DATABASE_URL` use Supabase's pooler connection string
+   (Project Settings → Database → Connection string → Transaction pooler,
+   port 6543). The direct connection is IPv6-only and won't connect.
+3. `vercel.json` runs functions in Mumbai (`bom1`), next to the Supabase
+   database, and schedules `/cron/expire-overdue-tickets` daily at 00:00 IST.
+   Overdue tickets are also expired whenever the ticket list loads.
 
-The current deployment setup uses:
+**Frontend project**
 
-- **Frontend:** Vercel
-- **Backend:** Render
-- **Database:** Supabase PostgreSQL
+1. New Vercel project from this repo, **Root Directory** `frontend`.
+2. Environment variable `API_URL` = the backend project's URL
+   (for example `https://leela-api.vercel.app`).
 
-Configure production environment variables in the corresponding hosting platforms. Ensure the frontend points to the deployed backend and that the backend uses the intended database.
+**Database migrations**
 
-Run migrations deliberately against the intended database before deploying schema changes.
+Migrations don't run on deploy. Run them yourself against Supabase before
+deploying a change that needs them:
+
+```bash
+cd backend
+DATABASE_URL='postgresql://…pooler.supabase.com:6543/postgres' alembic upgrade head
+```
+
+Back up first (`pg_dump`): the free Supabase plan has no backups.
 
 ## Contributing
 

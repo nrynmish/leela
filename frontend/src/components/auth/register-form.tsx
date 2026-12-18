@@ -1,256 +1,142 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
+import Link from "next/link";
+import { Loader2 } from "lucide-react";
 
+import { Field, FormError, OptionSelect } from "@/components/common/form-field";
+import { Wordmark } from "@/components/common/wordmark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ApiError, messageFrom } from "@/lib/api";
 import { register } from "@/lib/auth";
+import { DEPARTMENTS } from "@/lib/users";
+
+const TEAM_OPTIONS = DEPARTMENTS.map((team) => ({ value: team, label: team }));
 
 export function RegisterForm() {
-
+  const [fullName, setFullName] = useState("");
   const [rollNo, setRollNo] = useState("");
   const [email, setEmail] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [department, setDepartment] = useState("");
+  const [team, setTeam] = useState<string | null>(null);
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] =
-    useState("");
-
+  const [confirm, setConfirm] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] =
-    useState<string | null>(null);
-  const [success, setSuccess] =
-    useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sentFor, setSentFor] = useState<string | null>(null);
 
-  async function handleSubmit(
-    e: React.FormEvent<HTMLFormElement>,
-  ) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
+    if (!team) {
+      setError("Choose the team you work with.");
+      return;
+    }
+    if (password.length < 8) {
+      setError("Use a password of at least 8 characters.");
+      return;
+    }
+    if (password !== confirm) {
+      setError("The two passwords don't match.");
+      return;
+    }
+
+    setLoading(true);
     setError(null);
 
-    if (password !== confirmPassword) {
-      setError("Passwords do not match");
-      return;
-    }
-
-    if (password.length < 8) {
-      setError(
-        "Password must be at least 8 characters",
-      );
-      return;
-    }
-
     try {
-      setLoading(true);
-
       const user = await register({
+        full_name: fullName.trim(),
         roll_no: rollNo.trim(),
         email: email.trim(),
-        full_name: fullName.trim(),
-        department: department.trim(),
+        department: team,
         password,
       });
-
-      if (user.status !== "pending") {
-        setError(
-          "Registration was created with an unexpected status.",
-        );
-        return;
-      }
-
-      setSuccess(true);
+      setSentFor(user.full_name);
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to complete registration",
+        err instanceof ApiError && err.status === 422
+          ? "Check the email address and fill in every field."
+          : messageFrom(err, "Couldn't reach the Leela server. Try again."),
       );
-    } finally {
       setLoading(false);
     }
   }
 
-  if (success) {
+  if (sentFor) {
     return (
-      <div className="w-full max-w-lg rounded-[28px] border border-[#262626] bg-[#0D0D0D] p-10 text-center">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--accent-color)_12%,transparent)] text-2xl text-[var(--accent-color)]">
-          ✓
-        </div>
-
-        <h1 className="mt-6 text-3xl font-bold text-white">
-          Registration submitted
-        </h1>
-
-        <p className="mt-4 text-[#A0A0A0]">
-          Your account has been created and is
-          waiting for admin approval.
+      <div className="w-full max-w-sm">
+        <Wordmark size="lg" />
+        <h1 className="mt-10 font-display text-2xl">Request sent</h1>
+        <p className="mt-3 text-muted-foreground">
+          Thanks, {sentFor.split(" ")[0]}. An admin will review your request.
+          Once it&apos;s approved, sign in with your roll number and password.
         </p>
-
-        <p className="mt-2 text-sm text-[#707070]">
-          You will be able to sign in once an
-          administrator approves your registration.
-        </p>
-
-        <Link href="/login">
-          <Button className="mt-8 w-full">
-            Return to Sign In
-          </Button>
-        </Link>
+        <Button render={<Link href="/login" />} nativeButton={false} size="lg" className="mt-8 w-full">
+          Go to sign in
+        </Button>
       </div>
     );
   }
 
   return (
-    <div className="w-full max-w-2xl rounded-[28px] border border-[#262626] bg-[#0D0D0D] p-8 lg:p-10">
-      <div className="mb-8">
-        <Link
-          href="/login"
-          className="text-sm text-[#707070] hover:text-white"
-        >
-          ← Back to Sign In
-        </Link>
+    <div className="w-full max-w-sm">
+      <Wordmark size="lg" />
 
-        <h1 className="mt-6 text-4xl font-bold text-white">
-          Create your account
-        </h1>
+      <h1 className="mt-8 font-display text-2xl">Request an account</h1>
+      <p className="mt-2 text-muted-foreground">
+        An admin approves every new account before it can sign in.
+      </p>
 
-        <p className="mt-3 text-[#A0A0A0]">
-          Register for access to the Leela workspace.
-          Your account requires admin approval.
-        </p>
-      </div>
+      <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+        <Field label="Full name">
+          {(id) => (
+            <Input id={id} autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} required maxLength={255} autoFocus />
+          )}
+        </Field>
 
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-5"
-      >
-        <div className="grid gap-5 md:grid-cols-2">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-white">
-              Full Name
-            </label>
-
-            <Input
-              placeholder="Your full name"
-              value={fullName}
-              onChange={(e) =>
-                setFullName(e.target.value)
-              }
-              required
-            />
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-white">
-              Roll Number
-            </label>
-
-            <Input
-              placeholder="e.g. 24/EN/038"
-              value={rollNo}
-              onChange={(e) =>
-                setRollNo(e.target.value)
-              }
-              required
-            />
-          </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label="Roll number">
+            {(id) => (
+              <Input id={id} autoComplete="username" placeholder="24/EN/038" value={rollNo} onChange={(e) => setRollNo(e.target.value)} required maxLength={50} />
+            )}
+          </Field>
+          <Field label="Team">
+            {(id) => (
+              <OptionSelect id={id} value={team} onChange={setTeam} options={TEAM_OPTIONS} placeholder="Choose a team" />
+            )}
+          </Field>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-2">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-white">
-              Email
-            </label>
+        <Field label="Email">
+          {(id) => (
+            <Input id={id} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          )}
+        </Field>
 
-            <Input
-              type="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) =>
-                setEmail(e.target.value)
-              }
-              required
-            />
-          </div>
+        <Field label="Password" hint="At least 8 characters.">
+          {(id) => (
+            <Input id={id} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
+          )}
+        </Field>
 
-          <div>
-            <label className="mb-2 block text-sm font-medium text-white">
-              Department
-            </label>
+        <Field label="Confirm password">
+          {(id) => (
+            <Input id={id} type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
+          )}
+        </Field>
 
-            <Input
-              placeholder="e.g. Research and Outreach"
-              value={department}
-              onChange={(e) =>
-                setDepartment(e.target.value)
-              }
-              required
-            />
-          </div>
-        </div>
+        <FormError message={error} />
 
-        <div className="grid gap-5 md:grid-cols-2">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-white">
-              Password
-            </label>
-
-            <Input
-              type="password"
-              placeholder="Minimum 8 characters"
-              value={password}
-              onChange={(e) =>
-                setPassword(e.target.value)
-              }
-              minLength={8}
-              required
-            />
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-white">
-              Confirm Password
-            </label>
-
-            <Input
-              type="password"
-              placeholder="Repeat your password"
-              value={confirmPassword}
-              onChange={(e) =>
-                setConfirmPassword(e.target.value)
-              }
-              minLength={8}
-              required
-            />
-          </div>
-        </div>
-
-        {error && (
-          <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
-            {error}
-          </div>
-        )}
-
-        <Button
-          type="submit"
-          size="lg"
-          className="w-full"
-          disabled={loading}
-        >
-          {loading
-            ? "Submitting Registration..."
-            : "Create Account"}
+        <Button type="submit" size="lg" className="w-full" disabled={loading}>
+          {loading && <Loader2 className="animate-spin" />}
+          {loading ? "Sending request" : "Send request"}
         </Button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-[#707070]">
-        Already have an account?{" "}
-        <Link
-          href="/login"
-          className="text-[var(--accent-color)] hover:underline"
-        >
+      <p className="mt-8 text-sm text-muted-foreground">
+        Already approved?{" "}
+        <Link href="/login" className="font-medium text-foreground underline underline-offset-4 hover:text-signal-ink">
           Sign in
         </Link>
       </p>

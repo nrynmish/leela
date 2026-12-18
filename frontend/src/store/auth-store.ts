@@ -1,113 +1,73 @@
 import { create } from "zustand";
 
+import { refreshSession, setAccessToken } from "@/lib/api";
 import {
   getCurrentUser,
   login,
+  logout as endSession,
+  logoutEverywhere,
 } from "@/lib/auth";
-
-import type {
-  LoginRequest,
-  User,
-} from "@/types/auth";
+import type { LoginRequest, User } from "@/types/auth";
 
 interface AuthState {
   user: User | null;
-
   isAuthenticated: boolean;
   isLoading: boolean;
-
-  loginUser: (
-    payload: LoginRequest,
-  ) => Promise<void>;
-
-  logout: () => void;
-
+  loginUser: (payload: LoginRequest) => Promise<void>;
+  /** Restore the session from the refresh cookie, if there is one. */
   loadUser: () => Promise<void>;
+  /** Sign out this browser. Pass `everywhere` to end every session. */
+  logout: (options?: { everywhere?: boolean }) => Promise<void>;
+  /** Forget the session locally, e.g. when the server already ended it. */
+  clearSession: () => void;
 }
 
-export const useAuthStore =
-  create<AuthState>((set) => ({
-    user: null,
+const signedOut = {
+  user: null,
+  isAuthenticated: false,
+  isLoading: false,
+};
 
-    isAuthenticated: false,
-    isLoading: true,
+export const useAuthStore = create<AuthState>((set) => ({
+  user: null,
+  isAuthenticated: false,
+  isLoading: true,
 
-    loginUser: async (payload) => {
-      const tokens = await login(payload);
+  loginUser: async (payload) => {
+    const result = await login(payload);
+    setAccessToken(result.access_token);
 
-      localStorage.setItem(
-        "access_token",
-        tokens.access_token,
-      );
+    const user = await getCurrentUser();
+    set({ user, isAuthenticated: true, isLoading: false });
+  },
 
-      localStorage.setItem(
-        "refresh_token",
-        tokens.refresh_token,
-      );
+  loadUser: async () => {
+    if (!(await refreshSession())) {
+      set(signedOut);
+      return;
+    }
 
-      const user =
-        await getCurrentUser();
+    try {
+      const user = await getCurrentUser();
+      set({ user, isAuthenticated: true, isLoading: false });
+    } catch {
+      setAccessToken(null);
+      set(signedOut);
+    }
+  },
 
-      set({
-        user,
-        isAuthenticated: true,
-        isLoading: false,
-      });
-    },
+  logout: async ({ everywhere = false } = {}) => {
+    try {
+      await (everywhere ? logoutEverywhere() : endSession());
+    } finally {
+      // Sign out locally even if the server couldn't be reached.
+      setAccessToken(null);
+      set(signedOut);
+    }
+  },
 
-    loadUser: async () => {
-      const token =
-        localStorage.getItem(
-          "access_token",
-        );
-
-      if (!token) {
-        set({
-          isLoading: false,
-        });
-
-        return;
-      }
-
-      try {
-        const user =
-          await getCurrentUser();
-
-        set({
-          user,
-          isAuthenticated: true,
-          isLoading: false,
-        });
-      } catch {
-        localStorage.removeItem(
-          "access_token",
-        );
-
-        localStorage.removeItem(
-          "refresh_token",
-        );
-
-        set({
-          user: null,
-          isAuthenticated: false,
-          isLoading: false,
-        });
-      }
-    },
-
-    logout: () => {
-      localStorage.removeItem(
-        "access_token",
-      );
-
-      localStorage.removeItem(
-        "refresh_token",
-      );
-
-      set({
-        user: null,
-        isAuthenticated: false,
-        isLoading: false,
-      });
-    },
-  }));
+  clearSession: () => {
+    setAccessToken(null);
+    set(signedOut);
+  },
+}));

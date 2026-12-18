@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 import pytest
 
 from app.core.enums import UserRole
@@ -187,3 +189,99 @@ def test_head_cannot_delete_ticket_created_by_admin(
     )
 
     assert response.status_code == 403
+
+
+def test_member_cannot_review_own_submission(client, auth_headers, users, project):
+    created = client.post(
+        "/tickets",
+        headers=auth_headers(users["head"]),
+        json={
+            "title": "Wire the e-stop",
+            "summary": "Route the e-stop through the relay board.",
+            "project_id": project.id,
+            "assignee_id": users["member"].id,
+        },
+    )
+    assert created.status_code == 201, created.text
+    ticket_id = created.json()["id"]
+
+    submitted = client.post(
+        f"/tickets/{ticket_id}/submit-review",
+        headers=auth_headers(users["member"]),
+        json={},
+    )
+    assert submitted.status_code == 200, submitted.text
+    assert submitted.json()["status"] == "review"
+
+    self_review = client.post(
+        f"/tickets/{ticket_id}/review",
+        headers=auth_headers(users["member"]),
+        json={"decision": "approve"},
+    )
+    assert self_review.status_code == 403
+
+    review = client.post(
+        f"/tickets/{ticket_id}/review",
+        headers=auth_headers(users["head"]),
+        json={"decision": "approve"},
+    )
+    assert review.status_code == 200, review.text
+    assert review.json()["status"] == "done"
+
+
+def test_reassigning_replaces_the_assignee(client, auth_headers, users, project, db):
+    other = User(
+        roll_no="TEST/MEMBER/009",
+        email="member9@example.com",
+        full_name="Second Member",
+        department=users["head"].department,
+        password_hash=users["member"].password_hash,
+        role=UserRole.MEMBER,
+    )
+    db.add(other)
+    db.commit()
+
+    created = client.post(
+        "/tickets",
+        headers=auth_headers(users["head"]),
+        json={
+            "title": "Tune the PID loop",
+            "summary": "Reduce overshoot on the drive motors.",
+            "project_id": project.id,
+            "assignee_id": users["member"].id,
+        },
+    )
+    assert created.status_code == 201, created.text
+
+    response = client.patch(
+        f"/tickets/{created.json()['id']}",
+        headers=auth_headers(users["head"]),
+        json={"assignee_id": other.id},
+    )
+
+    assert response.status_code == 200, response.text
+    assert [a["id"] for a in response.json()["assignees"]] == [other.id]
+    assert response.json()["assignee"]["id"] == other.id
+
+
+def test_moving_a_deadline_records_history(client, auth_headers, users, ticket):
+    response = client.patch(
+        f"/tickets/{ticket['id']}/deadline",
+        headers=auth_headers(users["head"]),
+        json={"deadline": "2099-02-01T04:30:00Z", "reason": "Parts delayed"},
+    )
+
+    assert response.status_code == 200, response.text
+    assert datetime.fromisoformat(response.json()["deadline"]) == datetime(
+        2099, 2, 1, 4, 30, tzinfo=timezone.utc
+    )
+    history = response.json()["deadline_history"]
+    assert len(history) == 1
+    assert history[0]["reason"] == "Parts delayed"
+
+    past = client.patch(
+        f"/tickets/{ticket['id']}/deadline",
+        headers=auth_headers(users["head"]),
+        json={"deadline": "2001-01-01T00:00:00Z"},
+    )
+    assert past.status_code == 400

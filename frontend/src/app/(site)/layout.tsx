@@ -1,5 +1,5 @@
-import { AppShell } from "@/components/layout/app-shell";
 import { AuthGuard } from "@/components/auth/auth-guard";
+import { AppShell } from "@/components/layout/app-shell";
 
 export default function SiteLayout({
   children,
@@ -7,10 +7,8 @@ export default function SiteLayout({
   children: React.ReactNode;
 }>) {
   return (
-      <AppShell>
-        <AuthGuard>
-          {children}
-        </AuthGuard>
-      </AppShell>
-      );
+    <AuthGuard>
+      <AppShell>{children}</AppShell>
+    </AuthGuard>
+  );
 }

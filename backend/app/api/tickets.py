@@ -21,6 +21,7 @@ from app.schemas.ticket import (
     TicketResponse,
     AssigneeResponse,
     DeadlineHistoryResponse,
+    DeadlineUpdate,
 )
 
 
@@ -319,6 +320,10 @@ def can_review_ticket(
     current_user: User,
     db: Session,
 ) -> bool:
+    # Members do the work; they never approve it, even their own.
+    if current_user.role == UserRole.MEMBER:
+        return False
+
     return _ticket_access(ticket, current_user, db)
 
 
@@ -767,6 +772,9 @@ def update_ticket(
             updates["labels"]
         )
 
+    # "reason" only annotates the deadline history entry.
+    reason = updates.pop("reason", None)
+
     for field, value in updates.items():
         setattr(
             ticket,
@@ -775,8 +783,20 @@ def update_ticket(
         )
 
     if "assignee_id" in updates:
-        assignee_count = len(get_ticket_assignments(db, ticket.id))
-        ensure_ticket_status_for_assignee_change(ticket, assignee_count)
+        # assignee_id sets the ticket's only assignee; keep the assignee
+        # rows, which are what the API reports, in step with it.
+        db.execute(
+            delete(TicketAssignee).where(TicketAssignee.ticket_id == ticket.id)
+        )
+        if ticket.assignee_id is not None:
+            db.add(
+                TicketAssignee(ticket_id=ticket.id, user_id=ticket.assignee_id)
+            )
+        db.flush()
+        ensure_ticket_status_for_assignee_change(
+            ticket,
+            1 if ticket.assignee_id is not None else 0,
+        )
 
     if "deadline" in updates:
         record_deadline_change(
@@ -785,7 +805,7 @@ def update_ticket(
             previous_deadline,
             ticket.deadline,
             current_user.id,
-            updates.get("reason"),
+            reason,
         )
 
     db.commit()
@@ -929,7 +949,7 @@ def review_ticket(
 )
 def update_ticket_deadline(
     ticket_id: int,
-    payload: dict | None = None,
+    payload: DeadlineUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -943,9 +963,8 @@ def update_ticket_deadline(
     if current_user.role == UserRole.HEAD and ticket.created_by != current_user.id:
         raise HTTPException(403, "Heads can only update deadlines on tickets they created")
 
-    values = payload or {}
     previous_deadline = ticket.deadline
-    next_deadline = normalize_deadline(values.get("deadline")) if values.get("deadline") is not None else None
+    next_deadline = normalize_deadline(payload.deadline)
     if next_deadline is not None and next_deadline <= datetime.now(timezone.utc):
         raise HTTPException(400, "Deadline must be in the future")
 
@@ -956,7 +975,7 @@ def update_ticket_deadline(
         previous_deadline,
         ticket.deadline,
         current_user.id,
-        values.get("reason"),
+        payload.reason,
     )
 
     db.commit()

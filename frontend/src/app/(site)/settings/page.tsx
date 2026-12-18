@@ -1,108 +1,85 @@
 "use client";
 
-import Link from "next/link";
-import {
-  Bell,
-  Palette,
-  PlugZap,
-  Settings2,
-  Users,
-} from "lucide-react";
+import { useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import { useTheme } from "next-themes";
+import { LogOut, Monitor, Moon, Sun } from "lucide-react";
 
-import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader } from "@/components/common/page-header";
+import { Section } from "@/components/common/section";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 
-export default function SettingsPage() {
-  const user = useAuthStore((state) => state.user);
+const THEMES = [
+  { value: "system", label: "Match device", icon: Monitor },
+  { value: "light", label: "Light", icon: Sun },
+  { value: "dark", label: "Dark", icon: Moon },
+];
 
-  const sections = [
-    {
-      title: "General",
-      description: "Workspace preferences and defaults.",
-      href: "/settings",
-      icon: Settings2,
-    },
-    {
-      title: "Appearance",
-      description: "Theme and interface customization.",
-      href: "/settings/appearance",
-      icon: Palette,
-    },
-    {
-      title: "Notifications",
-      description: "Manage alerts and activity updates.",
-      href: "/settings/notifications",
-      icon: Bell,
-    },
-    {
-      title: "Integrations",
-      description: "Connect external tools and services.",
-      href: "/settings/integrations",
-      icon: PlugZap,
-    },
-    ...(user?.role === "admin"
-      ? [
-          {
-            title: "User Management",
-            description:
-              "Manage roles, departments, and access.",
-            href: "/settings/users",
-            icon: Users,
-          },
-          {
-            title: "Registration Requests",
-            description:
-              "Review pending member registrations.",
-            href: "/settings/registrations",
-            icon: Users,
-          },
-        ]
-      : []),
-  ];
+const subscribe = () => () => {};
+
+export default function SettingsPage() {
+  const router = useRouter();
+  const { theme, setTheme } = useTheme();
+  const logout = useAuthStore((state) => state.logout);
+
+  async function signOut(everywhere: boolean) {
+    await logout({ everywhere });
+    router.replace("/login");
+  }
+
+  // The stored theme is only known in the browser.
+  const mounted = useSyncExternalStore(subscribe, () => true, () => false);
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">
-          Settings
-        </h1>
+    <>
+      <PageHeader title="Settings" description="Preferences for this browser." />
 
-        <p className="mt-2 text-[#A0A0A0]">
-          Configure your Leela workspace.
-        </p>
+      <div className="max-w-2xl space-y-12">
+        <Section title="Appearance">
+          <div role="radiogroup" aria-label="Theme" className="grid gap-2 sm:grid-cols-3">
+            {THEMES.map((option) => {
+              const Icon = option.icon;
+              const selected = mounted && theme === option.value;
+
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setTheme(option.value)}
+                  className={cn(
+                    "flex items-center gap-3 rounded-md border bg-card px-4 py-3 text-left text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    selected ? "border-foreground font-medium" : "hover:border-foreground/30",
+                  )}
+                >
+                  <Icon className="size-4" />
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+        </Section>
+
+        <Section title="Sessions">
+          <p className="mb-4 max-w-prose text-sm text-muted-foreground">
+            Signing out ends your session in this browser. If you&apos;ve
+            used Leela on a shared or lost device, sign out everywhere to end
+            every session at once.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => signOut(false)}>
+              <LogOut />
+              Sign out
+            </Button>
+            <Button variant="destructive" onClick={() => signOut(true)}>
+              Sign out everywhere
+            </Button>
+          </div>
+        </Section>
       </div>
-
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {sections.map((section) => {
-          const Icon = section.icon;
-
-          return (
-            <Link
-              key={section.href}
-              href={section.href}
-              className="group"
-            >
-              <Card className="h-full cursor-pointer rounded-[20px] border-[#262626] bg-[#141414] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#3A3A3A] hover:bg-[#181818]">
-                <CardContent className="flex items-start gap-4 p-6">
-                  <div className="rounded-[16px] border border-[#262626] bg-[#0D0D0D] p-3 text-[var(--accent-color)] transition-colors group-hover:bg-[color-mix(in_srgb,var(--accent-color)_10%,transparent)]">
-                    <Icon className="h-5 w-5" />
-                  </div>
-
-                  <div>
-                    <h3 className="font-medium text-white">
-                      {section.title}
-                    </h3>
-
-                    <p className="mt-1 text-sm text-[#A0A0A0]">
-                      {section.description}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-            </Link>
-          );
-        })}
-      </div>
-    </div>
+    </>
   );
 }

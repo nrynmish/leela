@@ -2,258 +2,149 @@
 
 import { useState } from "react";
 
-import type {
-  Ticket,
-  TicketStatus,
-} from "@/lib/types";
+import { timeAgo } from "@/lib/format";
+import { TICKET_STATUSES, assigneesOf } from "@/lib/ticket-meta";
+import type { Ticket, TicketStatus } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
-import { TicketCard } from "./ticket-card";
+import {
+  AssigneeStack,
+  Labels,
+  PriorityMark,
+  TicketDeadline,
+} from "./ticket-marks";
 
-const ticketStatuses = [
-  "backlog",
-  "todo",
-  "in-progress",
-  "review",
-  "done",
-] as const satisfies readonly TicketStatus[];
+const DRAG_TYPE = "application/x-leela-ticket";
 
-const titles: Record<
-  TicketStatus,
-  string
-> = {
-  backlog: "Backlog",
-  todo: "Todo",
-  "in-progress": "In Progress",
-  review: "Review",
-  done: "Done",
-};
-
-const descriptions: Record<
-  TicketStatus,
-  string
-> = {
-  backlog: "Not yet planned",
-  todo: "Ready to start",
-  "in-progress": "Currently being worked on",
-  review: "Waiting for review",
-  done: "Completed work",
-};
-
+/**
+ * Tickets in status columns. With `onStatusChange` (admins only), cards
+ * can be dragged between columns; the ticket sheet offers the same move
+ * from the keyboard.
+ */
 export function TicketsBoard({
   tickets,
   onOpen,
-  canDrag,
   onStatusChange,
 }: {
   tickets: Ticket[];
   onOpen: (ticket: Ticket) => void;
-  canDrag: boolean;
-  onStatusChange: (
-    ticket: Ticket,
-    status: TicketStatus,
-  ) => Promise<void>;
+  onStatusChange?: (ticket: Ticket, status: TicketStatus) => void;
 }) {
-  const [draggedTicketId, setDraggedTicketId] =
-    useState<number | null>(null);
+  const [dragging, setDragging] = useState<number | null>(null);
+  const [over, setOver] = useState<TicketStatus | null>(null);
+  const canDrag = Boolean(onStatusChange);
 
-  const [dragOverStatus, setDragOverStatus] =
-    useState<TicketStatus | null>(null);
+  function drop(status: TicketStatus, e: React.DragEvent) {
+    e.preventDefault();
+    setOver(null);
+    setDragging(null);
 
-  const [updatingTicketId, setUpdatingTicketId] =
-    useState<number | null>(null);
+    const id = Number(e.dataTransfer.getData(DRAG_TYPE));
+    const ticket = tickets.find((t) => t.id === id);
 
-  async function handleDrop(
-    status: TicketStatus,
-  ) {
-    if (
-      !canDrag ||
-      draggedTicketId === null
-    ) {
-      return;
-    }
-
-    const ticket = tickets.find(
-      (item) =>
-        item.id === draggedTicketId,
-    );
-
-    if (!ticket) {
-      return;
-    }
-
-    if (ticket.status === status) {
-      setDraggedTicketId(null);
-      setDragOverStatus(null);
-      return;
-    }
-
-    try {
-      setUpdatingTicketId(ticket.id);
-
-      await onStatusChange(
-        ticket,
-        status,
-      );
-    } finally {
-      setUpdatingTicketId(null);
-      setDraggedTicketId(null);
-      setDragOverStatus(null);
+    if (ticket && ticket.status !== status) {
+      onStatusChange?.(ticket, status);
     }
   }
 
   return (
-    <div className="grid gap-4 xl:grid-cols-5">
-      {ticketStatuses.map((status) => {
-        const columnTickets =
-          tickets.filter(
-            (ticket) =>
-              ticket.status === status,
-          );
+    <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
+      {canDrag && (
+        <p className="mb-3 text-xs text-muted-foreground">
+          Drag a card to another column to change its status.
+        </p>
+      )}
+      <div className="grid min-w-[64rem] grid-cols-5 gap-3">
+        {TICKET_STATUSES.map((status) => {
+          const column = tickets.filter((t) => t.status === status.value);
+          const isTarget = over === status.value;
 
-        const isDragTarget =
-          canDrag &&
-          dragOverStatus === status;
-
-        return (
-          <div
-            key={status}
-            onDragOver={(event) => {
-              if (!canDrag) {
-                return;
+          return (
+            <section
+              key={status.value}
+              aria-label={`${status.label}, ${column.length} tickets`}
+              onDragOver={
+                canDrag
+                  ? (e) => {
+                      if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = "move";
+                      setOver(status.value);
+                    }
+                  : undefined
               }
-
-              event.preventDefault();
-              setDragOverStatus(status);
-            }}
-            onDragLeave={(event) => {
-              if (
-                event.currentTarget ===
-                event.target
-              ) {
-                setDragOverStatus(null);
-              }
-            }}
-            onDrop={(event) => {
-              event.preventDefault();
-
-              if (canDrag) {
-                void handleDrop(status);
-              }
-            }}
-            className={`
-              min-h-[180px]
-              space-y-3
-              rounded-[20px]
-              border
-              p-3
-              transition-all
-              duration-200
-              ${
-                isDragTarget
-                  ? "border-[color-mix(in_srgb,var(--accent-color)_60%,transparent)] bg-[var(--accent-color)]/[0.04] shadow-[0_0_0_1px_rgba(var(--accent-rgb),0.12)]"
-                  : "border-[#262626] bg-[#0D0D0D]"
-              }
-            `}
-          >
-            <div className="px-1">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-white">
-                  {titles[status]}
-                </h3>
-
-                <span className="rounded-full border border-[#262626] bg-[#141414] px-2 py-0.5 text-[10px] font-medium text-[#A0A0A0]">
-                  {columnTickets.length}
-                </span>
-              </div>
-
-              <p className="mt-1 text-[10px] text-[#555]">
-                {descriptions[status]}
-              </p>
-            </div>
-
-            <div className="space-y-3">
-              {columnTickets.map(
-                (ticket) => {
-                  const isUpdating =
-                    updatingTicketId ===
-                    ticket.id;
-
-                  return (
-                    <div
-                      key={ticket.id}
-                      draggable={
-                        canDrag &&
-                        !isUpdating
+              onDragLeave={
+                canDrag
+                  ? (e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                        setOver((current) => (current === status.value ? null : current));
                       }
-                      onDragStart={(event) => {
-                        if (!canDrag) {
-                          return;
-                        }
-
-                        setDraggedTicketId(
-                          ticket.id,
-                        );
-
-                        event.dataTransfer.effectAllowed =
-                          "move";
-
-                        event.dataTransfer.setData(
-                          "text/plain",
-                          String(ticket.id),
-                        );
-                      }}
-                      onDragEnd={() => {
-                        setDraggedTicketId(
-                          null,
-                        );
-
-                        setDragOverStatus(
-                          null,
-                        );
-                      }}
-                      className={`
-                        transition-all
-                        duration-200
-                        ${
-                          canDrag
-                            ? "cursor-grab active:cursor-grabbing"
-                            : ""
-                        }
-                        ${
-                          draggedTicketId ===
-                          ticket.id
-                            ? "scale-[0.98] opacity-40"
-                            : ""
-                        }
-                        ${
-                          isUpdating
-                            ? "pointer-events-none opacity-50"
-                            : ""
-                        }
-                      `}
-                    >
-                      <TicketCard
-                        ticket={ticket}
-                        onOpen={onOpen}
-                      />
-                    </div>
-                  );
-                },
+                    }
+                  : undefined
+              }
+              onDrop={canDrag ? (e) => drop(status.value, e) : undefined}
+              className={cn(
+                "flex flex-col rounded-lg bg-muted/60 transition-shadow",
+                isTarget && "ring-2 ring-primary/60",
               )}
-            </div>
+            >
+              <span className={cn("h-0.5 rounded-t-lg", status.color)} />
+              <h2 className="flex items-center justify-between px-3 pt-2.5 pb-2 text-sm font-medium">
+                {status.label}
+                <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                  {column.length}
+                </span>
+              </h2>
 
-            {canDrag &&
-              isDragTarget &&
-              columnTickets.length === 0 && (
-                <div className="flex min-h-20 items-center justify-center rounded-xl border border-dashed border-[color-mix(in_srgb,var(--accent-color)_30%,transparent)] bg-[color-mix(in_srgb,var(--accent-color)_3%,transparent)]">
-                  <p className="text-xs text-[var(--accent-color)]">
-                    Drop ticket here
-                  </p>
-                </div>
-              )}
-          </div>
-        );
-      })}
+              <div className="flex min-h-16 flex-1 flex-col gap-2 px-2 pb-2">
+                {column.map((ticket) => (
+                  <button
+                    key={ticket.id}
+                    type="button"
+                    draggable={canDrag}
+                    onDragStart={
+                      canDrag
+                        ? (e) => {
+                            e.dataTransfer.setData(DRAG_TYPE, String(ticket.id));
+                            e.dataTransfer.effectAllowed = "move";
+                            setDragging(ticket.id);
+                          }
+                        : undefined
+                    }
+                    onDragEnd={canDrag ? () => { setDragging(null); setOver(null); } : undefined}
+                    onClick={() => onOpen(ticket)}
+                    className={cn(
+                      "flex flex-col gap-2.5 rounded-md border bg-card p-3 text-left shadow-xs transition-colors outline-none hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring",
+                      canDrag && "cursor-grab active:cursor-grabbing",
+                      dragging === ticket.id && "opacity-50",
+                    )}
+                  >
+                    <span className="flex items-center justify-between">
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {ticket.key}
+                      </span>
+                      <PriorityMark priority={ticket.priority} />
+                    </span>
+                    <span className="text-sm leading-snug font-medium">
+                      {ticket.title}
+                    </span>
+                    <Labels labels={ticket.labels} />
+                    <TicketDeadline ticket={ticket} />
+                    <span className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span>{timeAgo(ticket.updated_at)}</span>
+                      {assigneesOf(ticket).length ? (
+                        <AssigneeStack assignees={assigneesOf(ticket)} />
+                      ) : (
+                        <span>Unassigned</span>
+                      )}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }

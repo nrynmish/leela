@@ -1,5 +1,4 @@
 import { apiFetch } from "@/lib/api";
-
 import type {
   LoginRequest,
   RegisterRequest,
@@ -7,24 +6,29 @@ import type {
   User,
 } from "@/types/auth";
 
-export async function login(
-  payload: LoginRequest,
-): Promise<TokenResponse> {
+export function login(payload: LoginRequest): Promise<TokenResponse> {
   return apiFetch("/auth/login", {
     method: "POST",
     body: JSON.stringify(payload),
   });
 }
 
-export async function register(
-  payload: RegisterRequest,
-): Promise<User> {
+/** Creates a pending account; an admin has to approve it before login. */
+export function register(payload: RegisterRequest): Promise<User> {
   return apiFetch("/auth/register", {
     method: "POST",
     body: JSON.stringify(payload),
   });
 }
 
-export async function getCurrentUser(): Promise<User> {
+export function logout(): Promise<void> {
+  return apiFetch("/auth/logout", { method: "POST" });
+}
+
+export function logoutEverywhere(): Promise<void> {
+  return apiFetch("/auth/logout-everywhere", { method: "POST" });
+}
+
+export function getCurrentUser(): Promise<User> {
   return apiFetch("/users/me");
 }
