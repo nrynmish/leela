@@ -180,3 +180,76 @@
     }
   }
 }
+
+/* Leela's mascot: moods and their animations (see components/common/mascot.tsx). */
+.leela-mascot { --m-ink: #000; --m-paper: #fff; overflow: visible; }
+.dark .leela-mascot { --m-ink: #fff; --m-paper: var(--background, #1d2125); }
+.leela-mascot .m-head, .leela-mascot .m-blink, .leela-mascot .m-wheel, .leela-mascot .m-pupils,
+.leela-mascot .m-rover, .leela-mascot .m-body, .leela-mascot .m-extra { transform-box: fill-box; }
+.leela-mascot .m-wheel { transform-origin: center; }
+.leela-mascot .m-blink { transform-origin: center; }
+.leela-mascot .m-head { transform-origin: 10% 90%; }
+.leela-mascot .m-body { transform-origin: 50% 100%; }
+.leela-mascot .m-rover { transform-origin: 50% 100%; }
+.leela-mascot .m-eyes-closed, .leela-mascot .m-extra, .leela-mascot .m-speed { opacity: 0; transition: opacity .2s; }
+.leela-mascot .m-eyes-open { transition: opacity .15s; }
+
+/* idle: breathe, blink, now and then tilt the head */
+.leela-mascot[data-moving][data-mood="idle"] .m-body { animation: m-breathe 3.2s ease-in-out infinite; }
+.leela-mascot[data-mood="idle"] .m-blink { animation: m-blink 4.6s infinite; }
+.leela-mascot[data-moving][data-mood="idle"] .m-head { animation: m-tilt 7s ease-in-out infinite; }
+
+/* shy: eyes shut while a password is typed */
+.leela-mascot[data-mood="shy"] .m-eyes-open { opacity: 0; }
+.leela-mascot[data-mood="shy"] .m-eyes-closed { opacity: 1; }
+.leela-mascot[data-mood="shy"] .m-head { transform: rotate(12deg) translate(-2px, 4px); transition: transform .3s; }
+
+/* drive: wheels turn, a quick bounce, speed lines */
+.leela-mascot[data-moving][data-mood="drive"] .m-wheel { animation: m-spin .9s linear infinite; }
+.leela-mascot[data-moving][data-mood="drive"] .m-body { animation: m-bump .3s ease-in-out infinite alternate; }
+.leela-mascot[data-mood="drive"] .m-speed { opacity: 1; }
+.leela-mascot[data-moving][data-mood="drive"] .m-speed { animation: m-speed .6s linear infinite; }
+.leela-mascot[data-moving][data-mood="drive"] .m-blink { animation: m-blink 3s infinite; }
+
+/* cheer: hop, happy eyes, sparkles */
+.leela-mascot[data-moving][data-mood="cheer"] .m-rover { animation: m-hop 2.4s cubic-bezier(.3,0,.3,1) infinite; }
+.leela-mascot[data-mood="cheer"] .m-eyes-open { opacity: 0; }
+.leela-mascot[data-mood="cheer"] .m-eyes-closed { opacity: 1; }
+.leela-mascot[data-mood="cheer"] .m-sparkles { opacity: 1; }
+.leela-mascot[data-moving][data-mood="cheer"] .m-sparkles { animation: m-twinkle 2.4s ease-in-out infinite; transform-origin: center; }
+
+/* sleep: head down, slow breath, floating z */
+.leela-mascot[data-mood="sleep"] .m-eyes-open { opacity: 0; }
+.leela-mascot[data-mood="sleep"] .m-eyes-closed { opacity: 1; }
+.leela-mascot[data-mood="sleep"] .m-smile { opacity: .6; }
+.leela-mascot[data-mood="sleep"] .m-head { transform: rotate(22deg) translate(-4px, 8px); }
+.leela-mascot[data-moving][data-mood="sleep"] .m-body { animation: m-breathe 4.5s ease-in-out infinite; }
+.leela-mascot[data-mood="sleep"] .m-zzz { opacity: 1; }
+.leela-mascot[data-moving][data-mood="sleep"] .m-zzz { animation: m-float 3s ease-in-out infinite; }
+
+/* lost: looks left and right, a question mark bobs */
+.leela-mascot[data-moving][data-mood="lost"] .m-pupils { animation: m-look 3.4s ease-in-out infinite; }
+.leela-mascot[data-moving][data-mood="lost"] .m-head { animation: m-tilt 3.4s ease-in-out infinite; }
+.leela-mascot[data-mood="lost"] .m-question { opacity: 1; }
+.leela-mascot[data-moving][data-mood="lost"] .m-question { animation: m-bob 1.7s ease-in-out infinite; transform-origin: center; }
+
+@keyframes m-breathe { 0%,100% { transform: scale(1,1); } 50% { transform: scale(1.012,.975); } }
+@keyframes m-blink { 0%,92%,100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes m-tilt { 0%,60%,100% { transform: rotate(0); } 70%,85% { transform: rotate(-7deg); } }
+@keyframes m-spin { to { transform: rotate(360deg); } }
+@keyframes m-bump { to { transform: translateY(-2.5px); } }
+@keyframes m-speed { from { transform: translateX(6px); } to { transform: translateX(-6px); } }
+@keyframes m-hop {
+  0%,55%,100% { transform: translateY(0) scale(1,1); }
+  62% { transform: translateY(0) scale(1.05,.92); }
+  75% { transform: translateY(-16px) scale(.97,1.04); }
+  88% { transform: translateY(0) scale(1.04,.95); }
+}
+@keyframes m-twinkle { 0%,55%,100% { opacity: 0; transform: scale(.4); } 75% { opacity: 1; transform: scale(1); } }
+@keyframes m-float { 0% { transform: translate(0,6px); opacity: 0; } 30%,70% { opacity: 1; } 100% { transform: translate(6px,-8px); opacity: 0; } }
+@keyframes m-look { 0%,20%,100% { transform: translateX(0); } 30%,45% { transform: translateX(-2.5px); } 60%,80% { transform: translateX(2px); } }
+@keyframes m-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .leela-mascot *, .leela-mascot { animation: none !important; transition: none !important; }
+}
+

@@ -131,7 +131,7 @@ export default function DashboardPage() {
             )}
           </section>
 
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <section aria-label="Tickets">
               <div role="tablist" aria-label="Your tickets" className="relative mb-3 flex gap-4 overflow-x-auto overscroll-x-contain border-b">
                 {tabs.map((t) => (
@@ -166,7 +166,7 @@ export default function DashboardPage() {
                 </div>
               ) : (
                 <div role="tabpanel" className="flex flex-col items-center rounded-[4px] border px-6 py-10 text-center">
-                  <Mascot className="w-32" />
+                  <Mascot mood={tab === "assigned" ? "cheer" : "idle"} className="w-32" />
                   <p className="mt-4 font-medium">
                     {tab === "assigned"
                       ? "Nothing assigned to you"
