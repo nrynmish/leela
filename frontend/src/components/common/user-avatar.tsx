@@ -1,5 +1,12 @@
+"use client";
+
+import { useState } from "react";
+
 import { initials } from "@/lib/format";
+import { useAvatarVersion } from "@/lib/use-workspace";
+import { avatarUrl } from "@/lib/users";
 import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/store/auth-store";
 
 // Each person keeps one colour everywhere, picked from their name.
 const AVATAR_COLOURS = [
@@ -19,30 +26,59 @@ function colourFor(name: string) {
   return AVATAR_COLOURS[hash % AVATAR_COLOURS.length];
 }
 
+/**
+ * A person's photo, or their initials on their colour. Pass `userId` and
+ * the photo is found from the shared people list (your own from your
+ * session, so a new photo shows at once).
+ */
 export function UserAvatar({
   name,
+  userId,
   size = "md",
   className,
 }: {
   name: string;
-  size?: "xs" | "sm" | "md" | "lg";
+  userId?: number;
+  size?: "xs" | "sm" | "md" | "lg" | "xl";
   className?: string;
 }) {
+  const shared = useAvatarVersion(userId);
+  const own = useAuthStore((state) =>
+    userId !== undefined && state.user?.id === userId ? state.user.avatar_version : undefined,
+  );
+  const version = own !== undefined ? own : shared;
+  const [failed, setFailed] = useState<string | null>(null);
+  const src = userId !== undefined && version ? avatarUrl(userId, version) : null;
+  const showPhoto = src !== null && failed !== src;
+
   return (
     <span
       title={name}
       aria-hidden
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white",
-        colourFor(name),
+        "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-white",
+        !showPhoto && colourFor(name),
         size === "xs" && "size-4 text-[8px]",
         size === "sm" && "size-6 text-[10px]",
         size === "md" && "size-8 text-xs",
         size === "lg" && "size-16 text-xl",
+        size === "xl" && "size-24 text-3xl",
         className,
       )}
     >
-      {initials(name) || "?"}
+      {showPhoto ? (
+        // eslint-disable-next-line @next/next/no-img-element -- small, already-sized photo from our API
+        <img
+          src={src}
+          alt=""
+          className="size-full object-cover"
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(src)}
+        />
+      ) : (
+        initials(name) || "?"
+      )}
     </span>
   );
 }

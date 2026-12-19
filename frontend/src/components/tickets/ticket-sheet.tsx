@@ -178,7 +178,7 @@ function TicketPanel({
               <dd>
                 {creator ? (
                   <span className="flex items-center gap-2">
-                    <UserAvatar name={creator.full_name} size="sm" />
+                    <UserAvatar name={creator.full_name} userId={creator.id} size="sm" />
                     {creator.full_name}
                   </span>
                 ) : (
@@ -573,7 +573,7 @@ function AssigneeList({ ticket }: { ticket: Ticket }) {
     <ul className="space-y-1.5">
       {people.map((person) => (
         <li key={person.id} className="flex items-center gap-2">
-          <UserAvatar name={person.name} size="sm" />
+          <UserAvatar name={person.name} userId={person.id} size="sm" />
           {person.name}
         </li>
       ))}

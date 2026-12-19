@@ -231,7 +231,7 @@ export function AssigneeStack({
       title={assignees.map((a) => a.name).join(", ")}
     >
       {shown.map((a) => (
-        <UserAvatar key={a.id} name={a.name} size="sm" className="ring-2 ring-card" />
+        <UserAvatar key={a.id} name={a.name} userId={a.id} size="sm" className="ring-2 ring-card" />
       ))}
       {extra > 0 && (
         <span className="inline-flex size-6 items-center justify-center rounded-full bg-muted text-[10px] font-medium ring-2 ring-card">

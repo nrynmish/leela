@@ -3,7 +3,7 @@
 import { PageHeader } from "@/components/common/page-header";
 import { Section } from "@/components/common/section";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/common/states";
-import { UserAvatar } from "@/components/common/user-avatar";
+import { AvatarEditor } from "@/components/profile/avatar-editor";
 import { TicketRow } from "@/components/tickets/ticket-row";
 import { parseApiDate } from "@/lib/format";
 import { ROLE_LABEL } from "@/lib/rbac";
@@ -40,8 +40,8 @@ export default function ProfilePage() {
 
   return (
     <>
-      <div className="mb-2 flex items-center gap-5">
-        <UserAvatar name={user.full_name} size="lg" />
+      <div className="mb-2 flex flex-col items-start gap-5 sm:flex-row sm:items-center">
+        <AvatarEditor />
         <div className="min-w-0 flex-1">
           <PageHeader
             title={user.full_name}

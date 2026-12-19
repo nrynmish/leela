@@ -137,7 +137,7 @@ export function EventDialog({
               <DialogDescription className="sr-only">No description.</DialogDescription>
             )}
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              {creator && <UserAvatar name={creator.full_name} size="xs" />}
+              {creator && <UserAvatar name={creator.full_name} userId={creator.id} size="xs" />}
               Added by {creator?.full_name ?? "a former member"}
             </div>
             {canEdit && (

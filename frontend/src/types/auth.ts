@@ -36,6 +36,8 @@ export interface User {
   status: UserStatus;
   /** On a temporary password from an admin; must choose a new one. */
   must_change_password?: boolean;
+  /** Set when they have a photo; part of its URL so caches refresh. */
+  avatar_version?: number | null;
   /** When they used "Forgot password?". Only in the admin list. */
   password_reset_requested_at?: string | null;
 }

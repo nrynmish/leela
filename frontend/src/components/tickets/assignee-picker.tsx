@@ -55,7 +55,7 @@ export function AssigneePicker({
                 className="inline-flex items-center gap-1.5 rounded-sm bg-muted py-0.5 pr-1.5 pl-1 text-xs font-medium hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 aria-label={`Remove ${person.full_name}`}
               >
-                <UserAvatar name={person.full_name} size="xs" />
+                <UserAvatar name={person.full_name} userId={person.id} size="xs" />
                 {person.full_name}
                 <X className="size-3 text-muted-foreground" />
               </button>

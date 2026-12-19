@@ -226,7 +226,7 @@ function Identity({ person, note }: { person: User; note?: string }) {
   const asked = Boolean(person.password_reset_requested_at);
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <UserAvatar name={person.full_name} />
+      <UserAvatar name={person.full_name} userId={person.id} />
       <div className="min-w-0">
         <p className="truncate font-medium">
           {person.full_name}

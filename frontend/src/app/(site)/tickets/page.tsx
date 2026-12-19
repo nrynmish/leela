@@ -175,7 +175,7 @@ function TicketsView() {
                     on ? "z-10 ring-primary" : "ring-background",
                   )}
                 >
-                  <UserAvatar name={person.name} />
+                  <UserAvatar name={person.name} userId={person.id} />
                   <span className="sr-only">{person.name}</span>
                 </button>
               );

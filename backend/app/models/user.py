@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, String, false
+from sqlalchemy import Boolean, DateTime, LargeBinary, String, false
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Enum as SqlEnum
 
@@ -70,3 +70,29 @@ class User(Base):
         DateTime(timezone=True),
         nullable=True,
     )
+
+    # Profile photo, already shrunk by the browser to a small square. Kept
+    # in the database (the API has no disk on Vercel) and loaded only when
+    # the photo itself is asked for.
+    avatar: Mapped[bytes | None] = mapped_column(
+        LargeBinary,
+        nullable=True,
+        deferred=True,
+    )
+
+    avatar_type: Mapped[str | None] = mapped_column(
+        String(32),
+        nullable=True,
+    )
+
+    avatar_updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    @property
+    def avatar_version(self) -> int | None:
+        """Changes whenever the photo does, so browsers can cache it forever."""
+        if self.avatar_updated_at is None:
+            return None
+        return int(self.avatar_updated_at.timestamp())

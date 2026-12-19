@@ -63,6 +63,20 @@ function revalidate(force = false) {
     });
 }
 
+/** The photo version for a person, from the shared people list. */
+export function useAvatarVersion(userId: number | undefined): number | null {
+  return useWorkspaceStore(
+    (state) => state.users.find((u) => u.id === userId)?.avatar_version ?? null,
+  );
+}
+
+/** Put a changed person (e.g. a new photo) into the shared list. */
+export function updateWorkspaceUser(user: User) {
+  useWorkspaceStore.setState((current) => ({
+    users: current.users.map((u) => (u.id === user.id ? { ...u, ...user } : u)),
+  }));
+}
+
 /** Forget everything, e.g. when someone signs out. */
 export function resetWorkspace() {
   useWorkspaceStore.setState(empty);

@@ -22,6 +22,8 @@ interface AuthState {
   logout: (options?: { everywhere?: boolean }) => Promise<void>;
   /** Set a new password; keeps this browser signed in. */
   changePassword: (payload: { current_password?: string; new_password: string }) => Promise<void>;
+  /** Replace the signed-in user's details, e.g. after a new photo. */
+  setUser: (user: User) => void;
   /** Forget the session locally, e.g. when the server already ended it. */
   clearSession: () => void;
 }
@@ -80,6 +82,8 @@ export const useAuthStore = create<AuthState>((set) => ({
     const user = await getCurrentUser();
     set({ user });
   },
+
+  setUser: (user) => set({ user }),
 
   clearSession: () => {
     setAccessToken(null);

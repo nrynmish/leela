@@ -35,6 +35,8 @@ class UserResponse(BaseModel):
     department: str
     status: UserStatus
     must_change_password: bool = False
+    # Photo at /users/{id}/avatar?v={avatar_version}; None means no photo.
+    avatar_version: int | None = None
 
     model_config = {
         "from_attributes": True,

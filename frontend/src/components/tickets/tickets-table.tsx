@@ -78,7 +78,7 @@ export function TicketsTable({
                     <AssigneeStack assignees={people} />
                   ) : people.length === 1 ? (
                     <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                      <UserAvatar name={people[0].name} size="sm" />
+                      <UserAvatar name={people[0].name} userId={people[0].id} size="sm" />
                       {people[0].name}
                     </span>
                   ) : (

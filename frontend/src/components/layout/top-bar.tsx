@@ -89,11 +89,11 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
               aria-label="Your account"
               className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <UserAvatar name={user.full_name} />
+              <UserAvatar name={user.full_name} userId={user.id} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60">
               <div className="flex items-center gap-3 px-2 py-2">
-                <UserAvatar name={user.full_name} />
+                <UserAvatar name={user.full_name} userId={user.id} />
                 <div className="min-w-0 leading-tight">
                   <p className="truncate text-sm font-medium">{user.full_name}</p>
                   <p className="truncate text-xs text-muted-foreground">
