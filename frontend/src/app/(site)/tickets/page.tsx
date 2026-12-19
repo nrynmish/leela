@@ -144,7 +144,6 @@ function TicketsView() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "UGV-DTU", href: "/dashboard" }, { label: "Tickets" }]}
         title={view === "board" ? "Board" : "All tickets"}
       />
 

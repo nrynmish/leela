@@ -49,7 +49,7 @@ type Props = {
 export function CreateTicketDialog(props: Props) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="sm:max-w-xl">
         <CreateTicketForm {...props} />
       </DialogContent>
     </Dialog>

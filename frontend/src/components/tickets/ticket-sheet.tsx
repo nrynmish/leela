@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { ExternalLink, Loader2, Pencil, Trash2 } from "lucide-react";
+import { ExternalLink, Loader2, Pencil, Trash2, X } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Field, FormError, OptionSelect } from "@/components/common/form-field";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { messageFrom } from "@/lib/api";
 import { parseApiDate, timeAgo } from "@/lib/format";
@@ -62,7 +62,7 @@ export function TicketSheet(props: Props) {
 
   return (
     <Dialog open={ticket !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="top-[4vh] max-h-[92vh] translate-y-0 gap-0 overflow-y-auto p-0 sm:max-w-5xl">
+      <DialogContent showCloseButton={false} className="max-sm:inset-0 max-sm:max-h-dvh max-sm:max-w-none max-sm:translate-x-0 max-sm:rounded-none max-sm:ring-0 sm:top-[4dvh] sm:max-h-[92dvh] translate-y-0 gap-0 p-0 sm:max-w-5xl">
         {ticket && <TicketPanel key={ticket.id} {...props} ticket={ticket} />}
       </DialogContent>
     </Dialog>
@@ -101,12 +101,12 @@ function TicketPanel({
 
   return (
     <>
-      <div className="flex items-center gap-2 border-b px-6 py-3 pr-14 text-sm text-muted-foreground">
-        <span className="truncate">{project?.name ?? "Unknown project"}</span>
+      <div className="sticky top-0 z-10 flex items-center gap-2 border-b bg-popover px-4 py-2.5 text-sm text-muted-foreground sm:px-6">
+        <span className="min-w-0 truncate">{project?.name ?? "Unknown project"}</span>
         <span aria-hidden>/</span>
         <TaskIcon />
-        <span className="font-medium tabular-nums">{ticket.key}</span>
-        <span className="ml-auto flex gap-1">
+        <span className="shrink-0 font-medium whitespace-nowrap tabular-nums">{ticket.key}</span>
+        <span className="ml-auto flex shrink-0 gap-1">
           {canEdit && !editing && (
             <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
               <Pencil />
@@ -123,10 +123,13 @@ function TicketPanel({
               <Trash2 />
             </Button>
           )}
+          <DialogClose render={<Button variant="ghost" size="icon-sm" aria-label="Close" />}>
+            <X />
+          </DialogClose>
         </span>
       </div>
 
-      <div className="grid gap-8 p-6 md:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid grid-cols-1 gap-8 p-4 sm:p-6 md:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="min-w-0 space-y-8">
           {editing ? (
             <>
@@ -145,7 +148,7 @@ function TicketPanel({
             </>
           ) : (
             <div className="space-y-5">
-              <DialogTitle className="text-2xl leading-snug font-semibold">{ticket.title}</DialogTitle>
+              <DialogTitle className="text-xl leading-snug font-semibold break-words sm:text-2xl">{ticket.title}</DialogTitle>
               <section aria-labelledby="desc-title">
                 <h3 id="desc-title" className="mb-1.5 text-sm font-semibold">Description</h3>
                 <DialogDescription className="max-w-prose text-sm leading-relaxed whitespace-pre-line text-foreground">

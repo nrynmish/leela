@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
-  Leela: an issue tracker for the UGV-DTU rover team.
+  Leela: an issue tracker for a rover team.
   Work-tool layout in the Jira tradition: white canvas, a quiet grey
   sidebar, sunken grey board columns, one blue for actions and
   selection, and status lozenges whose colour means the same thing on
@@ -156,6 +156,10 @@
 
   html {
     @apply bg-background font-sans text-foreground;
+    /* Nothing may widen the page: wide content scrolls inside its own box. */
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
     font-feature-settings: "tnum" 1;
   }
 

@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     default: "Leela",
     template: "%s · Leela",
   },
-  description: "Tickets, projects and the team calendar for UGV-DTU.",
+  description: "Tickets, projects and the team calendar.",
   applicationName: "Leela",
   appleWebApp: {
     capable: true,

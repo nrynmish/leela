@@ -59,7 +59,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search tickets"
-            className="h-8 w-full rounded-[3px] border border-input bg-background pr-3 pl-8 text-sm outline-none placeholder:text-muted-foreground hover:bg-muted/50 focus:border-ring focus:ring-1 focus:ring-ring"
+            className="h-8 w-full rounded-[3px] border border-input bg-background pr-3 pl-8 text-base outline-none pointer-fine:text-sm placeholder:text-muted-foreground hover:bg-muted/50 focus:border-ring focus:ring-1 focus:ring-ring"
           />
         </label>
       </form>
