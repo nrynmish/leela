@@ -1,4 +1,6 @@
-from sqlalchemy import String
+from datetime import datetime
+
+from sqlalchemy import Boolean, DateTime, String, false
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Enum as SqlEnum
 
@@ -51,4 +53,20 @@ class User(Base):
         SqlEnum(UserStatus),
         nullable=False,
         default=UserStatus.APPROVED,
+    )
+
+    # Set when an admin hands out a temporary password: the person must
+    # choose their own before doing anything else.
+    must_change_password: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=false(),
+    )
+
+    # Set from the sign-in page's "Forgot password?"; admins and heads see
+    # it on the People page and clear it by resetting the password.
+    password_reset_requested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
     )

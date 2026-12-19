@@ -1,14 +1,19 @@
+from datetime import UTC, datetime, timedelta
+
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_current_user
+from app.api.dependencies import get_signed_in_user
 from app.core.config import settings
 
 from app.core.enums import UserRole, UserStatus
 from app.db.database import get_db
 from app.models.user import User
+
 from app.schemas.user import (
+    ForgotPasswordRequest,
+    PasswordChange,
     UserCreate,
     UserResponse,
     UserLogin,
@@ -186,8 +191,78 @@ def logout(
 def logout_everywhere(
     response: Response,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_signed_in_user),
 ):
     """Revoke every session of the current user, on every device."""
     sessions.revoke_all(db, current_user.id)
     sessions.clear_cookie(response)
+
+
+@router.post(
+    "/forgot-password",
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def forgot_password(
+    payload: ForgotPasswordRequest,
+    db: Session = Depends(get_db),
+):
+    """Ask an admin for a password reset.
+
+    There is no email service, so the request is flagged on the account and
+    an admin or head hands out a temporary password. The answer is the same
+    whether or not the roll number exists, so it can't be used to find
+    accounts.
+    """
+    user = db.scalar(
+        select(User).where(User.roll_no == payload.roll_no.strip())
+    )
+
+    if user and user.status == UserStatus.APPROVED:
+        now = datetime.now(UTC)
+        recent = user.password_reset_requested_at and (
+            now - user.password_reset_requested_at < timedelta(minutes=10)
+        )
+        if not recent:
+            user.password_reset_requested_at = now
+            db.commit()
+
+    return {"detail": "Request sent"}
+
+
+@router.post(
+    "/change-password",
+    response_model=TokenResponse,
+)
+def change_password(
+    payload: PasswordChange,
+    response: Response,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_signed_in_user),
+):
+    """Set a new password. Signs out every other session."""
+    if not current_user.must_change_password and not (
+        payload.current_password
+        and verify_password(payload.current_password, current_user.password_hash)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is wrong",
+        )
+
+    if verify_password(payload.new_password, current_user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Choose a password different from the current one",
+        )
+
+    current_user.password_hash = hash_password(payload.new_password)
+    current_user.must_change_password = False
+    current_user.password_reset_requested_at = None
+    db.commit()
+
+    sessions.revoke_all(db, current_user.id)
+    sessions.set_cookie(response, sessions.issue(db, current_user))
+
+    return TokenResponse(
+        access_token=create_access_token(str(current_user.id)),
+    )

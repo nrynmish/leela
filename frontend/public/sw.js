@@ -1,7 +1,7 @@
 // Leela service worker: makes the app installable and shows an offline
 // page when the network is gone. API calls are never cached, so data on
 // screen is always live or clearly unavailable.
-const CACHE = "leela-shell-v1";
+const CACHE = "leela-shell-v2";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE = [OFFLINE_URL, "/brand/leela-mark.svg", "/brand/leela-mascot.svg"];
 

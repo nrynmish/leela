@@ -32,3 +32,22 @@ export function logoutEverywhere(): Promise<void> {
 export function getCurrentUser(): Promise<User> {
   return apiFetch("/users/me");
 }
+
+/** Flag the account for a reset. Same answer whether or not it exists. */
+export async function forgotPassword(rollNo: string): Promise<void> {
+  await apiFetch("/auth/forgot-password", {
+    method: "POST",
+    body: JSON.stringify({ roll_no: rollNo }),
+  });
+}
+
+/** Set a new password. Signs out every other session. */
+export function changePassword(payload: {
+  current_password?: string;
+  new_password: string;
+}): Promise<TokenResponse> {
+  return apiFetch("/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}

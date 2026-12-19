@@ -47,3 +47,12 @@ export function updateUserRole(
 export async function deleteUser(userId: number): Promise<void> {
   await apiFetch(`/admin/users/${userId}`, { method: "DELETE" });
 }
+
+/** Give someone a one-time password. They choose their own on sign-in. */
+export async function resetUserPassword(userId: number): Promise<string> {
+  const result = await apiFetch<{ temporary_password: string }>(
+    `/admin/users/${userId}/reset-password`,
+    { method: "POST" },
+  );
+  return result.temporary_password;
+}
