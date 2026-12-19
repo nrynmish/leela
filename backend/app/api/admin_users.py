@@ -1,3 +1,5 @@
+import secrets
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
@@ -11,7 +13,9 @@ from app.models.ticket import Ticket, TicketAssignee, TicketDeadlineHistory
 from app.models.event import Event
 from app.models.user import User
 from app.schemas.admin import UserDepartmentUpdate, UserRoleUpdate
-from app.schemas.user import UserResponse
+from app.schemas.user import AdminUserResponse, TemporaryPasswordResponse, UserResponse
+from app.services import sessions
+from app.services.security import hash_password
 
 router = APIRouter(
     prefix="/admin/users",
@@ -35,9 +39,36 @@ def can_update_department(
     return False
 
 
+def can_reset_password(current_user: User, target_user: User) -> bool:
+    """Admins reset anyone else; heads reset members of their department."""
+    if target_user.id == current_user.id:
+        return False
+
+    if current_user.role == UserRole.ADMIN:
+        return True
+
+    return (
+        current_user.role == UserRole.HEAD
+        and target_user.role == UserRole.MEMBER
+        and target_user.department == current_user.department
+    )
+
+
+# No 0/O or 1/l/I, so it can be read out or typed from a phone.
+_TEMP_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
+
+
+def temporary_password() -> str:
+    groups = (
+        "".join(secrets.choice(_TEMP_ALPHABET) for _ in range(4))
+        for _ in range(3)
+    )
+    return "-".join(groups)
+
+
 @router.get(
     "",
-    response_model=list[UserResponse],
+    response_model=list[AdminUserResponse],
 )
 def list_users(
     db: Session = Depends(get_db),
@@ -255,3 +286,40 @@ def delete_user(
 
     db.delete(user)
     db.commit()
+
+
+@router.post(
+    "/{user_id}/reset-password",
+    response_model=TemporaryPasswordResponse,
+)
+def reset_password(
+    user_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_roles(UserRole.ADMIN, UserRole.HEAD)
+    ),
+):
+    """Give the person a one-time password. They must change it on sign-in."""
+    user = db.get(User, user_id)
+
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found",
+        )
+
+    if not can_reset_password(current_user, user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can't reset this person's password",
+        )
+
+    password = temporary_password()
+    user.password_hash = hash_password(password)
+    user.must_change_password = True
+    user.password_reset_requested_at = None
+    db.commit()
+
+    sessions.revoke_all(db, user.id)
+
+    return TemporaryPasswordResponse(temporary_password=password)

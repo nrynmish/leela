@@ -11,7 +11,7 @@ from app.services.security import decode_token, user_id_from_payload
 bearer_scheme = HTTPBearer()
 
 
-def get_current_user(
+def get_signed_in_user(
     credentials: HTTPAuthorizationCredentials = Depends(
         bearer_scheme
     ),
@@ -53,6 +53,19 @@ def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Account is not approved",
+        )
+
+    return user
+
+
+def get_current_user(
+    user: User = Depends(get_signed_in_user),
+) -> User:
+    """The signed-in user, once they've replaced a temporary password."""
+    if user.must_change_password:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Choose a new password first",
         )
 
     return user

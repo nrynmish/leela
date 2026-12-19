@@ -2,6 +2,7 @@ import { create } from "zustand";
 
 import { mightHaveSession, refreshSession, setAccessToken, setSessionHint } from "@/lib/api";
 import {
+  changePassword as setNewPassword,
   getCurrentUser,
   login,
   logout as endSession,
@@ -19,6 +20,8 @@ interface AuthState {
   loadUser: () => Promise<void>;
   /** Sign out this browser. Pass `everywhere` to end every session. */
   logout: (options?: { everywhere?: boolean }) => Promise<void>;
+  /** Set a new password; keeps this browser signed in. */
+  changePassword: (payload: { current_password?: string; new_password: string }) => Promise<void>;
   /** Forget the session locally, e.g. when the server already ended it. */
   clearSession: () => void;
 }
@@ -69,6 +72,13 @@ export const useAuthStore = create<AuthState>((set) => ({
       resetWorkspace();
       set(signedOut);
     }
+  },
+
+  changePassword: async (payload) => {
+    const result = await setNewPassword(payload);
+    setAccessToken(result.access_token);
+    const user = await getCurrentUser();
+    set({ user });
   },
 
   clearSession: () => {

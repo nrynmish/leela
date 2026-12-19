@@ -1,10 +1,11 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { LogOut, Monitor, Moon, Sun } from "lucide-react";
 
+import { PasswordForm } from "@/components/auth/password-form";
 import { PageHeader } from "@/components/common/page-header";
 import { Section } from "@/components/common/section";
 import { InstallPanel } from "@/components/pwa/install-button";
@@ -71,6 +72,10 @@ export default function SettingsPage() {
           <InstallPanel />
         </Section>
 
+        <Section title="Password">
+          <PasswordSettings />
+        </Section>
+
         <Section title="Sessions">
           <p className="mb-4 max-w-prose text-sm text-muted-foreground">
             Signing out ends your session in this browser. If you&apos;ve
@@ -89,5 +94,23 @@ export default function SettingsPage() {
         </Section>
       </div>
     </>
+  );
+}
+
+function PasswordSettings() {
+  const [saved, setSaved] = useState(false);
+
+  return (
+    <div className="max-w-sm">
+      <p className="mb-4 text-sm text-muted-foreground">
+        Changing it signs you out on your other devices.
+      </p>
+      <PasswordForm askCurrent submitLabel="Change password" onDone={() => setSaved(true)} />
+      {saved && (
+        <p role="status" className="mt-3 text-sm text-success">
+          Password changed.
+        </p>
+      )}
+    </div>
   );
 }

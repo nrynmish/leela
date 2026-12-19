@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Loader2, Trash2, X } from "lucide-react";
+import { Check, Copy, KeyRound, Loader2, Trash2, X } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { FormError, OptionSelect } from "@/components/common/form-field";
@@ -10,6 +10,14 @@ import { Section } from "@/components/common/section";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/common/states";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { messageFrom } from "@/lib/api";
 import { ROLE_LABEL } from "@/lib/rbac";
 import {
@@ -21,6 +29,7 @@ import {
   DEPARTMENTS,
   deleteUser,
   getAdminUsers,
+  resetUserPassword,
   updateUserDepartment,
   updateUserRole,
 } from "@/lib/users";
@@ -31,6 +40,17 @@ const ROLE_OPTIONS = (["member", "head", "admin"] as const).map((role) => ({
   value: role,
   label: ROLE_LABEL[role],
 }));
+
+/** Mirrors the API: admins reset anyone else, heads reset their own members. */
+function canResetPassword(currentUser: User, target: User) {
+  if (target.id === currentUser.id) return false;
+  if (currentUser.role === "admin") return true;
+  return (
+    currentUser.role === "head" &&
+    target.role === "member" &&
+    target.department === currentUser.department
+  );
+}
 
 /** Mirrors the API: admins re-team members and heads, heads re-team members. */
 function canChangeTeam(currentUser: User, target: User) {
@@ -98,7 +118,14 @@ export default function PeoplePage() {
     );
   }
 
-  const members = people.filter((p) => p.status === "approved");
+  const members = people
+    .filter((p) => p.status === "approved")
+    .sort(
+      (a, b) =>
+        Number(Boolean(b.password_reset_requested_at)) -
+        Number(Boolean(a.password_reset_requested_at)),
+    );
+  const resetRequests = members.filter((p) => p.password_reset_requested_at).length;
   const rejected = people.filter((p) => p.status === "rejected");
 
   function replace(user: User) {
@@ -150,6 +177,14 @@ export default function PeoplePage() {
           )}
 
           <Section title={`Team (${members.length})`}>
+            {resetRequests > 0 && (
+              <p className="mb-2 rounded-[4px] bg-warning/15 px-3 py-2 text-sm">
+                {resetRequests === 1
+                  ? "1 person asked for a password reset."
+                  : `${resetRequests} people asked for a password reset.`}{" "}
+                Use the key button on their row to give them a temporary password.
+              </p>
+            )}
             <ul className="divide-y">
               {members.map((person) => (
                 <PersonRow
@@ -188,6 +223,7 @@ export default function PeoplePage() {
 }
 
 function Identity({ person, note }: { person: User; note?: string }) {
+  const asked = Boolean(person.password_reset_requested_at);
   return (
     <div className="flex min-w-0 items-center gap-3">
       <UserAvatar name={person.full_name} />
@@ -195,6 +231,11 @@ function Identity({ person, note }: { person: User; note?: string }) {
         <p className="truncate font-medium">
           {person.full_name}
           {note && <span className="ml-2 text-xs font-normal text-muted-foreground">{note}</span>}
+          {asked && (
+            <span className="ml-2 rounded-[3px] bg-warning/25 px-1.5 py-0.5 text-[11px] font-semibold uppercase">
+              Reset requested
+            </span>
+          )}
         </p>
         <p className="truncate text-sm text-muted-foreground">
           <span className="tabular-nums">{person.roll_no}</span>
@@ -262,6 +303,9 @@ function PersonRow({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [tempPassword, setTempPassword] = useState<string | null>(null);
+  const resettable = canResetPassword(currentUser, person);
 
   const dirty =
     role !== person.role ||
@@ -287,7 +331,7 @@ function PersonRow({
   }
 
   return (
-    <li className="grid gap-3 py-4 lg:grid-cols-[minmax(0,1fr)_9rem_13rem_6.5rem] lg:items-center">
+    <li className="grid gap-3 py-4 lg:grid-cols-[minmax(0,1fr)_9rem_13rem_8rem] lg:items-center">
       <div className="min-w-0">
         <Identity person={person} note={isSelf ? "you" : undefined} />
         <FormError message={error} />
@@ -326,6 +370,17 @@ function PersonRow({
             {person.status === "rejected" ? "Let in" : "Save"}
           </Button>
         )}
+        {resettable && (
+          <Button
+            variant={person.password_reset_requested_at ? "outline" : "ghost"}
+            size="icon-sm"
+            onClick={() => setConfirmReset(true)}
+            aria-label={`Reset password for ${person.full_name}`}
+            title="Reset password"
+          >
+            <KeyRound />
+          </Button>
+        )}
         {isAdmin && !isSelf && (
           <Button
             variant="ghost"
@@ -337,6 +392,29 @@ function PersonRow({
           </Button>
         )}
       </div>
+
+      <ConfirmDialog
+        open={confirmReset}
+        onOpenChange={setConfirmReset}
+        title={`Reset ${person.full_name}'s password?`}
+        description="Their current password stops working and they're signed out everywhere. You'll get a temporary password to give them; they choose their own when they sign in with it."
+        confirmLabel="Reset password"
+        onConfirm={async () => {
+          try {
+            setTempPassword(await resetUserPassword(person.id));
+          } catch (err) {
+            throw new Error(messageFrom(err, "The password wasn't reset. Try again."));
+          }
+          onSaved({ ...person, password_reset_requested_at: null });
+        }}
+      />
+
+      <TemporaryPasswordDialog
+        name={person.full_name}
+        rollNo={person.roll_no}
+        password={tempPassword}
+        onClose={() => setTempPassword(null)}
+      />
 
       <ConfirmDialog
         open={confirmDelete}
@@ -354,5 +432,61 @@ function PersonRow({
         }}
       />
     </li>
+  );
+}
+
+function TemporaryPasswordDialog({
+  name,
+  rollNo,
+  password,
+  onClose,
+}: {
+  name: string;
+  rollNo: string;
+  password: string | null;
+  onClose: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const message = `Your Leela password was reset. Sign in with roll number ${rollNo} and temporary password ${password}, then choose your own.`;
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(message);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  return (
+    <Dialog
+      open={password !== null}
+      onOpenChange={(open) => {
+        if (!open) {
+          setCopied(false);
+          onClose();
+        }
+      }}
+    >
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Temporary password for {name}</DialogTitle>
+          <DialogDescription>
+            Send it to them privately. It&apos;s shown only now; they&apos;ll pick their own
+            password when they sign in.
+          </DialogDescription>
+        </DialogHeader>
+        <p className="rounded-[4px] bg-sunken px-4 py-3 text-center font-mono text-2xl tracking-wider select-all">
+          {password}
+        </p>
+        <DialogFooter>
+          <Button variant="outline" onClick={copy}>
+            {copied ? <Check /> : <Copy />}
+            {copied ? "Message copied" : "Copy message"}
+          </Button>
+          <Button onClick={onClose}>Done</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -34,4 +34,8 @@ export interface User {
   department: string;
   role: UserRole;
   status: UserStatus;
+  /** On a temporary password from an admin; must choose a new one. */
+  must_change_password?: boolean;
+  /** When they used "Forgot password?". Only in the admin list. */
+  password_reset_requested_at?: string | null;
 }
