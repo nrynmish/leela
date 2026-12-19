@@ -53,7 +53,6 @@ export default function ProjectsPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "UGV-DTU", href: "/dashboard" }, { label: "Projects" }]}
         title="Projects"
         description="Each project collects the tickets for one subsystem or goal."
         actions={
@@ -113,6 +112,7 @@ export default function ProjectsPage() {
             <li key={project.id}>
               <Link
                 href={`/projects/${project.id}`}
+                prefetch={false}
                 className="group grid gap-x-8 gap-y-3 px-2 py-4 outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring md:grid-cols-[2.5rem_1fr_14rem]"
               >
                 <ProjectIcon project={project} className="hidden size-9 text-base md:inline-flex" />

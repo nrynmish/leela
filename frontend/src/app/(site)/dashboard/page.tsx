@@ -106,6 +106,7 @@ export default function DashboardPage() {
                     <Link
                       key={project.id}
                       href={`/projects/${project.id}`}
+                      prefetch={false}
                       className="group flex flex-col gap-3 rounded-[4px] border bg-card p-4 shadow-[0_1px_1px_rgba(9,30,66,.12)] outline-none hover:shadow-[0_4px_8px_rgba(9,30,66,.16)] focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span className="flex items-center gap-2.5">
@@ -132,7 +133,7 @@ export default function DashboardPage() {
 
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <section aria-label="Tickets">
-              <div role="tablist" aria-label="Your tickets" className="mb-3 flex gap-4 border-b">
+              <div role="tablist" aria-label="Your tickets" className="relative mb-3 flex gap-4 overflow-x-auto overscroll-x-contain border-b">
                 {tabs.map((t) => (
                   <button
                     key={t.value}
@@ -141,7 +142,7 @@ export default function DashboardPage() {
                     aria-selected={tab === t.value}
                     onClick={() => setTab(t.value)}
                     className={cn(
-                      "-mb-px flex items-center gap-1.5 border-b-2 px-0.5 pb-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "flex shrink-0 items-center gap-1.5 border-b-2 px-0.5 pb-2 text-sm whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       tab === t.value
                         ? "border-primary font-medium text-primary"
                         : "border-transparent text-muted-foreground hover:text-foreground",

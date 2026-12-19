@@ -36,7 +36,6 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "UGV-DTU", href: "/dashboard" }, { label: "Settings" }]}
         title="Settings"
         description="Preferences for this browser."
       />

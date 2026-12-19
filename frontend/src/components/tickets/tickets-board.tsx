@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import { TICKET_STATUSES, assigneesOf } from "@/lib/ticket-meta";
 import type { Ticket, TicketStatus } from "@/lib/types";
@@ -18,6 +18,22 @@ import {
 
 const DRAG_TYPE = "application/x-leela-ticket";
 
+// Drag and drop needs a mouse or trackpad. On touch screens a drag fights
+// with scrolling the board, so status moves happen in the ticket view.
+const FINE_POINTER = "(pointer: fine)";
+function subscribePointer(onChange: () => void) {
+  const query = window.matchMedia(FINE_POINTER);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+function useFinePointer() {
+  return useSyncExternalStore(
+    subscribePointer,
+    () => window.matchMedia(FINE_POINTER).matches,
+    () => false,
+  );
+}
+
 /**
  * Tickets in status columns. With `onStatusChange` (admins only), cards
  * can be dragged between columns; the ticket sheet offers the same move
@@ -34,7 +50,8 @@ export function TicketsBoard({
 }) {
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState<TicketStatus | null>(null);
-  const canDrag = Boolean(onStatusChange);
+  const finePointer = useFinePointer();
+  const canDrag = Boolean(onStatusChange) && finePointer;
 
   function drop(status: TicketStatus, e: React.DragEvent) {
     e.preventDefault();
@@ -50,8 +67,8 @@ export function TicketsBoard({
   }
 
   return (
-    <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
-      <div className="grid min-w-[68rem] grid-cols-5 gap-2">
+    <div className="relative -mx-4 snap-x snap-mandatory scroll-px-4 overflow-x-auto overscroll-x-contain px-4 pb-2 lg:snap-none sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
+      <div className="grid min-w-[64rem] grid-cols-5 gap-2 max-lg:min-w-0 max-lg:grid-cols-[repeat(5,min(80vw,17rem))]">
         {TICKET_STATUSES.map((status) => {
           const column = tickets.filter((t) => t.status === status.value);
           const isTarget = over === status.value;
@@ -81,7 +98,7 @@ export function TicketsBoard({
               }
               onDrop={canDrag ? (e) => drop(status.value, e) : undefined}
               className={cn(
-                "flex min-h-[calc(100vh-17rem)] flex-col rounded-[4px] bg-sunken transition-colors",
+                "flex min-h-[calc(100dvh-17rem)] snap-start flex-col rounded-[4px] bg-sunken transition-colors",
                 isTarget && "bg-accent outline-2 outline-dashed outline-primary/50",
               )}
             >

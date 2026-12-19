@@ -30,12 +30,10 @@ import {
 } from "@/lib/events";
 import { formatIstDateTime } from "@/lib/ist";
 import { can } from "@/lib/rbac";
-import { getTickets } from "@/lib/tickets";
 import type { Ticket } from "@/lib/types";
-import { getUsers } from "@/lib/users";
+import { useWorkspace } from "@/lib/use-workspace";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
-import type { User } from "@/types/auth";
 
 /** One thing on the calendar: a team event or a ticket deadline. */
 type Item = {
@@ -77,8 +75,7 @@ export default function CalendarPage() {
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
-  const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
+  const { tickets, users } = useWorkspace();
 
   const [dialog, setDialog] = useState<DialogMode>(null);
   const [openDay, setOpenDay] = useState<string | null>(null);
@@ -103,20 +100,6 @@ export default function CalendarPage() {
     };
   }, [grid, rangeKey, retry]);
 
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all([getTickets(), getUsers()]).then(
-      ([ticketList, userList]) => {
-        if (cancelled) return;
-        setTickets(ticketList);
-        setUsers(userList);
-      },
-      () => undefined,
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const loading = loadedKey !== rangeKey;
 
@@ -191,7 +174,6 @@ export default function CalendarPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "UGV-DTU", href: "/dashboard" }, { label: "Calendar" }]}
         title="Calendar"
         description={
           canCreate
@@ -261,13 +243,13 @@ export default function CalendarPage() {
         </div>
       </div>
 
-      <div role="group" aria-label="Show categories" className="mb-4 flex flex-wrap items-center gap-1.5">
+      <div role="group" aria-label="Show categories" className="relative -mx-4 mb-4 flex items-center gap-1.5 overflow-x-auto overscroll-x-contain px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 sm:pb-0">
         <button
           type="button"
           aria-pressed={hidden.length === 0}
           onClick={() => setHidden([])}
           className={cn(
-            "h-7 rounded-[3px] border px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "h-7 shrink-0 rounded-[3px] border px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
             hidden.length === 0 ? "border-primary bg-accent font-medium text-accent-foreground" : "border-input hover:bg-muted",
           )}
         >
@@ -282,7 +264,7 @@ export default function CalendarPage() {
               aria-pressed={on}
               onClick={() => toggleCategory(c.value)}
               className={cn(
-                "inline-flex h-7 items-center gap-1.5 rounded-[3px] border px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border px-2.5 text-sm whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 on ? "border-input bg-card" : "border-dashed border-input text-muted-foreground line-through decoration-muted-foreground/50 hover:bg-muted",
               )}
             >
@@ -297,7 +279,7 @@ export default function CalendarPage() {
       {error ? (
         <ErrorState message={error} onRetry={() => setRetry((n) => n + 1)} />
       ) : view === "month" ? (
-        <div className={cn("overflow-x-auto", loading && "opacity-60")} aria-busy={loading}>
+        <div className={cn("relative overflow-x-auto overscroll-x-contain", loading && "opacity-60")} aria-busy={loading}>
           <div className="min-w-[52rem] overflow-hidden rounded-[4px] border">
             <div className="grid grid-cols-7 border-b bg-sunken">
               {WEEKDAYS.map((d) => (
@@ -513,7 +495,7 @@ function AgendaList({
 function AgendaRow({ item, onOpen, showDate }: { item: Item; onOpen: (item: Item) => void; showDate: boolean }) {
   const content = (
     <>
-      <span className="w-40 shrink-0 text-sm text-muted-foreground tabular-nums">
+      <span className="w-24 shrink-0 text-sm text-muted-foreground tabular-nums sm:w-40">
         {showDate
           ? item.event
             ? whenText(item.event).replace(/,? all day$/, "")
@@ -524,7 +506,7 @@ function AgendaRow({ item, onOpen, showDate }: { item: Item; onOpen: (item: Item
       </span>
       <span className="flex min-w-0 flex-1 items-center gap-2">
         {item.ticket ? <TaskIcon /> : <CategoryDot category={item.category} />}
-        <span className="truncate text-sm font-medium">{item.title}</span>
+        <span className="line-clamp-2 text-sm font-medium sm:truncate">{item.title}</span>
       </span>
       <span className="hidden shrink-0 items-center gap-3 text-sm text-muted-foreground sm:flex">
         {item.event?.location && <span className="max-w-48 truncate">{item.event.location}</span>}
@@ -536,7 +518,7 @@ function AgendaRow({ item, onOpen, showDate }: { item: Item; onOpen: (item: Item
       </span>
     </>
   );
-  const className = "flex w-full items-center gap-4 px-4 py-2.5 text-left outline-none hover:bg-muted/60 focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+  const className = "flex w-full items-center gap-3 px-3 py-2.5 sm:gap-4 sm:px-4 text-left outline-none hover:bg-muted/60 focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
 
   if (item.ticket) {
     return (

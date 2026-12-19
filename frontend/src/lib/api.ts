@@ -49,6 +49,28 @@ async function errorMessage(response: Response): Promise<string> {
 
 let refreshing: Promise<boolean> | null = null;
 
+// Remembers whether this browser has a session, so a signed-out visit
+// doesn't call /auth/refresh just to get a 401. "1" signed in, "0" signed
+// out; missing means unknown (e.g. signed in before this was added), and
+// then the refresh is tried once.
+const SESSION_HINT = "leela:session";
+
+export function setSessionHint(signedIn: boolean) {
+  try {
+    localStorage.setItem(SESSION_HINT, signedIn ? "1" : "0");
+  } catch {
+    // Storage can be unavailable (private mode); the hint is optional.
+  }
+}
+
+export function mightHaveSession(): boolean {
+  try {
+    return localStorage.getItem(SESSION_HINT) !== "0";
+  } catch {
+    return true;
+  }
+}
+
 /**
  * Get a new access token using the refresh cookie. Concurrent callers
  * share one request, so the cookie is rotated once.
@@ -63,10 +85,12 @@ export function refreshSession(): Promise<boolean> {
 
       if (!response.ok) {
         accessToken = null;
+        setSessionHint(false);
         return false;
       }
 
       accessToken = (await response.json()).access_token;
+      setSessionHint(true);
       return true;
     } catch {
       return false;

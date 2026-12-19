@@ -3,9 +3,9 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Leela, UGV-DTU",
+    name: "Leela",
     short_name: "Leela",
-    description: "Tickets, projects and the team calendar for UGV-DTU.",
+    description: "Tickets, projects and the team calendar.",
     start_url: "/dashboard",
     scope: "/",
     display: "standalone",

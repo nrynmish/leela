@@ -33,7 +33,7 @@ export function TicketsTable({
   onOpen: (ticket: Ticket) => void;
 }) {
   return (
-    <div className="overflow-x-auto rounded-[4px] border">
+    <div className="relative overflow-x-auto overscroll-x-contain rounded-[4px] border">
       <Table className="text-sm">
         <TableHeader>
           <TableRow className="bg-sunken hover:bg-sunken">

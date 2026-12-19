@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
+import { create } from "zustand";
 
 import { messageFrom } from "@/lib/api";
 import { getProjects } from "@/lib/projects";
@@ -13,68 +14,97 @@ type WorkspaceState = {
   projects: Project[];
   tickets: Ticket[];
   users: User[];
-  loading: boolean;
+  /** True once the first load finished; later loads refresh in place. */
+  loaded: boolean;
   error: string | null;
+  fetchedAt: number;
 };
 
-/**
- * Loads projects, tickets and people together. Every page in the app
- * needs some combination of the three, and the lists are small.
- */
-export function useWorkspace() {
-  const [state, setState] = useState<WorkspaceState>({
-    projects: [],
-    tickets: [],
-    users: [],
-    loading: true,
-    error: null,
-  });
-  const [version, setVersion] = useState(0);
+const empty: WorkspaceState = {
+  projects: [],
+  tickets: [],
+  users: [],
+  loaded: false,
+  error: null,
+  fetchedAt: 0,
+};
 
-  useEffect(() => {
-    let cancelled = false;
+const useWorkspaceStore = create<WorkspaceState>(() => empty);
 
-    Promise.all([getProjects(), getTickets(), getUsers()]).then(
+let inflight: Promise<void> | null = null;
+// Data younger than this is shown without asking the server again, so
+// moving between pages is instant.
+const FRESH_MS = 15_000;
+
+function revalidate(force = false) {
+  const { fetchedAt, loaded } = useWorkspaceStore.getState();
+  if (!force && loaded && Date.now() - fetchedAt < FRESH_MS) return;
+
+  inflight ??= Promise.all([getProjects(), getTickets(), getUsers()])
+    .then(
       ([projects, tickets, users]) => {
-        if (!cancelled) {
-          setState({ projects, tickets, users, loading: false, error: null });
-        }
+        useWorkspaceStore.setState({
+          projects,
+          tickets,
+          users,
+          loaded: true,
+          error: null,
+          fetchedAt: Date.now(),
+        });
       },
       (error) => {
-        if (!cancelled) {
-          setState((current) => ({
-            ...current,
-            loading: false,
-            error: messageFrom(error, "Couldn't reach the Leela server."),
-          }));
-        }
+        useWorkspaceStore.setState({
+          error: messageFrom(error, "Couldn't reach the Leela server."),
+        });
       },
-    );
+    )
+    .finally(() => {
+      inflight = null;
+    });
+}
 
-    return () => {
-      cancelled = true;
-    };
-  }, [version]);
+/** Forget everything, e.g. when someone signs out. */
+export function resetWorkspace() {
+  useWorkspaceStore.setState(empty);
+}
+
+/**
+ * Projects, tickets and people, shared by every page. The first visit
+ * loads them; later pages show what's cached at once and refresh it in
+ * the background.
+ */
+export function useWorkspace() {
+  const state = useWorkspaceStore();
+
+  useEffect(() => {
+    revalidate();
+  }, []);
 
   const reload = useCallback(() => {
-    setState((current) => ({ ...current, loading: true, error: null }));
-    setVersion((v) => v + 1);
+    useWorkspaceStore.setState({ error: null });
+    revalidate(true);
   }, []);
 
   const setTickets = useCallback(
     (update: (tickets: Ticket[]) => Ticket[]) =>
-      setState((current) => ({ ...current, tickets: update(current.tickets) })),
+      useWorkspaceStore.setState((current) => ({ tickets: update(current.tickets) })),
     [],
   );
 
   const setProjects = useCallback(
     (update: (projects: Project[]) => Project[]) =>
-      setState((current) => ({
-        ...current,
-        projects: update(current.projects),
-      })),
+      useWorkspaceStore.setState((current) => ({ projects: update(current.projects) })),
     [],
   );
 
-  return { ...state, reload, setTickets, setProjects };
+  return {
+    projects: state.projects,
+    tickets: state.tickets,
+    users: state.users,
+    loading: !state.loaded && !state.error,
+    error: state.loaded ? null : state.error,
+    reload,
+    setTickets,
+    setProjects,
+  };
 }

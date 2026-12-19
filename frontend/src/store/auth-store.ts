@@ -1,12 +1,13 @@
 import { create } from "zustand";
 
-import { refreshSession, setAccessToken } from "@/lib/api";
+import { mightHaveSession, refreshSession, setAccessToken, setSessionHint } from "@/lib/api";
 import {
   getCurrentUser,
   login,
   logout as endSession,
   logoutEverywhere,
 } from "@/lib/auth";
+import { resetWorkspace } from "@/lib/use-workspace";
 import type { LoginRequest, User } from "@/types/auth";
 
 interface AuthState {
@@ -36,13 +37,15 @@ export const useAuthStore = create<AuthState>((set) => ({
   loginUser: async (payload) => {
     const result = await login(payload);
     setAccessToken(result.access_token);
+    setSessionHint(true);
+    resetWorkspace();
 
     const user = await getCurrentUser();
     set({ user, isAuthenticated: true, isLoading: false });
   },
 
   loadUser: async () => {
-    if (!(await refreshSession())) {
+    if (!mightHaveSession() || !(await refreshSession())) {
       set(signedOut);
       return;
     }
@@ -62,12 +65,16 @@ export const useAuthStore = create<AuthState>((set) => ({
     } finally {
       // Sign out locally even if the server couldn't be reached.
       setAccessToken(null);
+      setSessionHint(false);
+      resetWorkspace();
       set(signedOut);
     }
   },
 
   clearSession: () => {
     setAccessToken(null);
+    setSessionHint(false);
+    resetWorkspace();
     set(signedOut);
   },
 }));

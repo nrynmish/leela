@@ -12,7 +12,6 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
         </div>
         {children}
       </div>
-      <p className="mt-6 text-xs text-muted-foreground">UGV-DTU, Delhi Technological University</p>
     </main>
   );
 }

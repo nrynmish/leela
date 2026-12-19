@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 /**
  * The Leela mark: the team rover drawn as an L. A chassis bent into the
  * letter, the turtle head with its two oval eyes on top, and the big
- * rear and small front wheel from the UGV-DTU logo.
+ * rear and small front wheel from the team logo.
  */
 export function LeelaMark({ className, title }: { className?: string; title?: string }) {
   return (

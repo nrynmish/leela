@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { getProjects } from "@/lib/projects";
 import type { Project } from "@/lib/types";
+import { useWorkspace } from "@/lib/use-workspace";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -68,18 +67,7 @@ export function ProjectIcon({ project, className }: { project: Pick<Project, "id
 export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const user = useAuthStore((state) => state.user);
-  const [projects, setProjects] = useState<Project[]>([]);
-
-  useEffect(() => {
-    let cancelled = false;
-    getProjects().then(
-      (list) => !cancelled && setProjects(list),
-      () => undefined,
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { projects } = useWorkspace();
 
   return (
     <nav aria-label="Main" className="flex h-full flex-col gap-5 overflow-y-auto px-3 py-4">
@@ -101,6 +89,9 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                 <Link
                   key={project.id}
                   href={href}
+                  // Project pages render on the server; don't call it for
+                  // every project link on every page.
+                  prefetch={false}
                   onClick={onNavigate}
                   aria-current={pathname === href ? "page" : undefined}
                   className={itemClass(pathname === href)}
@@ -124,7 +115,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
 export function Sidebar() {
   return (
-    <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-60 shrink-0 border-r bg-sidebar lg:block">
+    <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-60 shrink-0 border-r bg-sidebar lg:block">
       <SidebarContent />
     </aside>
   );
