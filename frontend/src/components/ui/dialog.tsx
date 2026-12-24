@@ -39,18 +39,36 @@ function DialogOverlay({
   )
 }
 
+// On phones, opening a dialog shouldn't focus a text field: the keyboard
+// would jump up and push the dialog around. Focus the dialog itself instead.
+function useTouchSafeFocus() {
+  const ref = React.useRef<HTMLDivElement>(null)
+  const focus = React.useCallback(
+    (openType: string) =>
+      openType === "touch" || window.matchMedia("(pointer: coarse)").matches
+        ? ref.current
+        : true,
+    []
+  )
+  return [ref, focus] as const
+}
+
 function DialogContent({
   className,
   children,
   showCloseButton = true,
+  initialFocus,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
 }) {
+  const [popupRef, focus] = useTouchSafeFocus()
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Popup
+        ref={popupRef}
+        initialFocus={initialFocus ?? focus}
         data-slot="dialog-content"
         className={cn(
           "fixed top-1/2 left-1/2 z-50 grid w-full max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] overflow-y-auto overscroll-contain -translate-x-1/2 -translate-y-1/2 grid-cols-1 gap-4 rounded-[4px] bg-popover p-5 text-sm text-popover-foreground shadow-2xl ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",

@@ -36,20 +36,38 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
   )
 }
 
+// On phones, opening a dialog shouldn't focus a text field: the keyboard
+// would jump up and push the dialog around. Focus the dialog itself instead.
+function useTouchSafeFocus() {
+  const ref = React.useRef<HTMLDivElement>(null)
+  const focus = React.useCallback(
+    (openType: string) =>
+      openType === "touch" || window.matchMedia("(pointer: coarse)").matches
+        ? ref.current
+        : true,
+    []
+  )
+  return [ref, focus] as const
+}
+
 function SheetContent({
   className,
   children,
   side = "right",
   showCloseButton = true,
+  initialFocus,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: "top" | "right" | "bottom" | "left"
   showCloseButton?: boolean
 }) {
+  const [popupRef, focus] = useTouchSafeFocus()
   return (
     <SheetPortal>
       <SheetOverlay />
       <SheetPrimitive.Popup
+        ref={popupRef}
+        initialFocus={initialFocus ?? focus}
         data-slot="sheet-content"
         data-side={side}
         className={cn(

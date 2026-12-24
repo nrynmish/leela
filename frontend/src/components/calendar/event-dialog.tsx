@@ -200,10 +200,10 @@ function EventForm({
   const [audience, setAudience] = useState<EventAudience>(event?.audience ?? "everyone");
   const [department, setDepartment] = useState(event?.department ?? (isAdmin ? DEPARTMENTS[0] : ownDepartment));
   const [allDay, setAllDay] = useState(event?.all_day ?? false);
-  const [start, setStart] = useState(event ? toIstDateTimeLocal(event.starts_at) : `${startDay}T17:00`);
+  const [start, setStart] = useState(event ? toIstDateTimeLocal(event.starts_at) : `${startDay}T00:00`);
   // All-day events end at midnight after their last day; show that last day.
   const [end, setEnd] = useState(() => {
-    if (!event?.ends_at) return `${startDay}T19:00`;
+    if (!event?.ends_at) return `${startDay}T23:59`;
     if (event.all_day) return `${istDay(new Date(new Date(event.ends_at).getTime() - 1))}T00:00`;
     return toIstDateTimeLocal(event.ends_at);
   });
@@ -274,7 +274,7 @@ function EventForm({
 
       <Field label="Title">
         {(id) => (
-          <Input id={id} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="Weekly sync" autoFocus />
+          <Input id={id} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="Weekly sync" />
         )}
       </Field>
 

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 
+import { DateTimeInput } from "@/components/common/date-time-input";
 import { Field, FormError, OptionSelect } from "@/components/common/form-field";
 import { Button } from "@/components/ui/button";
 import {
@@ -150,7 +151,6 @@ function CreateTicketForm({
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Recalibrate the IMU after the chassis swap"
             maxLength={255}
-            autoFocus
           />
         )}
       </Field>
@@ -247,12 +247,7 @@ function CreateTicketForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Deadline (IST)" hint="Overdue work that hasn't been submitted returns to the backlog.">
           {(id) => (
-            <Input
-              id={id}
-              type="datetime-local"
-              value={deadline}
-              onChange={(e) => setDeadline(e.target.value)}
-            />
+            <DateTimeInput id={id} value={deadline} onChange={setDeadline} timeLabel="Deadline time" />
           )}
         </Field>
         <label className="flex items-start gap-2.5 self-start pt-7 text-sm">

@@ -97,7 +97,6 @@ function ProjectForm({ onOpenChange, onSaved, project }: Props) {
             onChange={(e) => setName(e.target.value)}
             placeholder="Autonomous navigation stack"
             maxLength={255}
-            autoFocus
           />
         )}
       </Field>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ExternalLink, Loader2, Pencil, Trash2, X } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { DateTimeInput } from "@/components/common/date-time-input";
 import { Field, FormError, OptionSelect } from "@/components/common/form-field";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
@@ -497,7 +498,7 @@ function DeadlineSection({
       <div className="grid gap-3">
         <Field label="Due (IST)">
           {(id) => (
-            <Input id={id} type="datetime-local" value={value} onChange={(e) => setValue(e.target.value)} />
+            <DateTimeInput id={id} value={value} onChange={setValue} timeLabel="Due time" />
           )}
         </Field>
         <Field label="Reason for the change">
